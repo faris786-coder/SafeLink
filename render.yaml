@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: safelink-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    envVars:
+      - key: ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: safelink-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+    preDeployCommand: alembic upgrade head
+
+databases:
+  - name: safelink-db
+    plan: free
+    databaseName: safelink
+    user: safelink

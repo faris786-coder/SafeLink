@@ -140,6 +140,12 @@ venv.bak/
 .spyderproject
 .spyproject
 
+# SafeLink: Node frontend + local SQLite dev db
+node_modules/
+backend/safelink.db
+backend/*.db-journal
+legacy/safelink.db
+
 # Rope project settings
 .ropeproject
 
