@@ -63,7 +63,7 @@ function SegmentedControl<T extends string>({
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { user, logout, setUser } = useAuthStore();
+  const { user, logout, setUser, isLocalOperator } = useAuthStore();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const { textScale, setTextScale, highContrast, setHighContrast } = useAccessibility();
   const myLocation = useMyLocation(false);
@@ -101,8 +101,13 @@ export function SettingsPage() {
     e.preventDefault();
     setProfileError(null);
     try {
-      const resp = await api.patch<User>("/auth/me", profile);
-      setUser(resp.data);
+      if (isLocalOperator && user) {
+        // No backend account to PATCH - this profile only ever lived locally.
+        setUser({ ...user, ...profile });
+      } else {
+        const resp = await api.patch<User>("/auth/me", profile);
+        setUser(resp.data);
+      }
       setProfileSaved(true);
       setTimeout(() => setProfileSaved(false), 3000);
     } catch (err: unknown) {
@@ -217,6 +222,11 @@ export function SettingsPage() {
 
         <hr className="my-4 border-gray-200 dark:border-gray-800" />
 
+        {isLocalOperator ? (
+          <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-500 dark:bg-gray-800">
+            This is a local-only profile with no password - it never leaves this device.
+          </p>
+        ) : (
         <form onSubmit={savePassword} className="flex flex-col gap-2">
           <p className="text-xs font-bold uppercase text-gray-500">Change Password</p>
           <input
@@ -263,6 +273,7 @@ export function SettingsPage() {
             Change Password
           </button>
         </form>
+        )}
 
         <hr className="my-4 border-gray-200 dark:border-gray-800" />
 

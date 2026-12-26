@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { useAuthStore } from "../store/auth";
 import { SettingsDrawer } from "./SettingsDrawer";
 
 export function NavBar() {
   const { t } = useTranslation();
   const online = useOnlineStatus();
+  const isLocalOperator = useAuthStore((s) => s.isLocalOperator);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
@@ -28,6 +30,11 @@ export function NavBar() {
             className={"h-2 w-2 rounded-full " + (online ? "bg-green-500" : "bg-gray-400")}
             title={online ? "online" : "offline"}
           />
+          {isLocalOperator && (
+            <span className="rounded-full bg-gray-800 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white dark:bg-gray-700">
+              LOCAL
+            </span>
+          )}
         </Link>
         <div className="w-7" />
       </div>
