@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  /* Orange/white brand palette - swap these to retheme the whole app. */
+  --color-brand-50: #fff7ed;
+  --color-brand-200: #fed7aa;
+  --color-brand-400: #fb923c;
+  --color-brand-700: #c2410c;
+  --color-brand-900: #7c2d12;
+  --color-brand-950: #431407;
+}
+
 :root {
   color-scheme: light dark;
 }

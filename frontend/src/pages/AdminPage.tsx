@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { User, UserRole } from "../types";
 
-const ROLES: UserRole[] = ["viewer", "responder", "admin"];
+const ROLES: UserRole[] = ["viewer", "courier", "clinic", "admin"];
 
 export function AdminPage() {
   const { t } = useTranslation();

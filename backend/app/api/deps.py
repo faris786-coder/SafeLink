@@ -45,5 +45,6 @@ def require_roles(*allowed_roles: UserRole):
     return dependency
 
 
-require_responder = require_roles(UserRole.ADMIN, UserRole.RESPONDER)
+require_clinic = require_roles(UserRole.ADMIN, UserRole.CLINIC)
+require_courier = require_roles(UserRole.ADMIN, UserRole.COURIER, UserRole.CLINIC)
 require_admin = require_roles(UserRole.ADMIN)

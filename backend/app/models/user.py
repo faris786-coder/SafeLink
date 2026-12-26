@@ -11,7 +11,8 @@ from app.db import Base
 
 class UserRole(str, enum.Enum):
     ADMIN = "admin"
-    RESPONDER = "responder"
+    CLINIC = "clinic"
+    COURIER = "courier"
     VIEWER = "viewer"
 
 

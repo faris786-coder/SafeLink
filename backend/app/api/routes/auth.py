@@ -1,3 +1,5 @@
+import secrets
+
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -5,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.core.security import (
     create_access_token,
@@ -15,7 +18,7 @@ from app.core.security import (
 )
 from app.db import get_db
 from app.models.user import User, UserRole
-from app.schemas.user import RefreshRequest, Token, UserCreate, UserRead
+from app.schemas.user import RefreshRequest, Token, UserCreate, UserRead, VerifyRequest
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -85,3 +88,50 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserRead)
 def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+def _promote(
+    request: Request,
+    payload: VerifyRequest,
+    expected_passphrase: str,
+    target_role: UserRole,
+    db: Session,
+    current_user: User,
+) -> User:
+    if not secrets.compare_digest(payload.passphrase, expected_passphrase):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect passphrase")
+    if current_user.role == UserRole.VIEWER:
+        current_user.role = target_role
+        db.commit()
+        db.refresh(current_user)
+    return current_user
+
+
+@router.post("/verify-courier", response_model=UserRead)
+@limiter.limit("10/minute")
+def verify_courier(
+    request: Request,
+    payload: VerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Promotes a viewer to courier: can carry/sync payloads, cannot edit stock."""
+    settings = get_settings()
+    return _promote(
+        request, payload, settings.VERIFICATION_PASSPHRASE_COURIER, UserRole.COURIER, db, current_user
+    )
+
+
+@router.post("/verify-clinic", response_model=UserRead)
+@limiter.limit("10/minute")
+def verify_clinic(
+    request: Request,
+    payload: VerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Promotes a viewer to clinic: can report/edit stock at their own node."""
+    settings = get_settings()
+    return _promote(
+        request, payload, settings.VERIFICATION_PASSPHRASE_CLINIC, UserRole.CLINIC, db, current_user
+    )

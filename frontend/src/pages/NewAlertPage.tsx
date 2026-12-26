@@ -78,7 +78,7 @@ export function NewAlertPage() {
           </p>
         )}
 
-        <button type="submit" className="rounded-lg bg-blue-700 p-3 font-bold text-white">
+        <button type="submit" className="rounded-lg bg-brand-700 p-3 font-bold text-white">
           📢 {t("alert.broadcast")}
         </button>
       </form>

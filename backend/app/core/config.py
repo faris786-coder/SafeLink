@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./safelink.db"
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
 
+    # Shared passphrases that self-promote a viewer into a trusted role.
+    # Separate words so a courier can't accidentally (or deliberately) grant
+    # themselves stock-editing rights - see app/api/routes/auth.py.
+    VERIFICATION_PASSPHRASE_COURIER: str = "arjix"
+    VERIFICATION_PASSPHRASE_CLINIC: str = "arjix-clinic"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

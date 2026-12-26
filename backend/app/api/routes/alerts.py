@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_admin, require_responder
+from app.api.deps import get_current_user, require_admin, require_clinic
 from app.core.ws_manager import manager
 from app.db import get_db
 from app.models.alert import Alert, AlertStatus
@@ -32,7 +32,7 @@ def list_alerts(
 async def create_alert(
     payload: AlertCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_responder),
+    current_user: User = Depends(require_clinic),
 ):
     alert = Alert(
         **({"id": payload.id} if payload.id else {}),
@@ -66,7 +66,7 @@ async def update_alert(
     alert_id: str,
     payload: AlertUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_responder),
+    current_user: User = Depends(require_clinic),
 ):
     alert = db.get(Alert, alert_id)
     if alert is None or alert.is_deleted:

@@ -6,6 +6,7 @@ interface AuthState {
   tokens: Tokens | null;
   setSession: (tokens: Tokens, user: User) => void;
   setTokens: (tokens: Tokens) => void;
+  setUser: (user: User) => void;
   logout: () => void;
 }
 
@@ -41,6 +42,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setTokens: (tokens) => {
     persist(tokens, get().user);
     set({ tokens });
+  },
+  setUser: (user) => {
+    persist(get().tokens, user);
+    set({ user });
   },
   logout: () => {
     persist(null, null);

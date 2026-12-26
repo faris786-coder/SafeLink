@@ -7,7 +7,7 @@ def make_responder(client):
 
     resp_tokens = register_and_login(client, email="responder@example.com")
     resp_user_id = client.get("/auth/me", headers=auth_headers(resp_tokens["access_token"])).json()["id"]
-    client.patch(f"/users/{resp_user_id}/role", json={"role": "responder"}, headers=admin_headers)
+    client.patch(f"/users/{resp_user_id}/role", json={"role": "clinic"}, headers=admin_headers)
 
     fresh = client.post(
         "/auth/login", data={"username": "responder@example.com", "password": "password123"}

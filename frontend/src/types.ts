@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "responder" | "viewer";
+export type UserRole = "admin" | "clinic" | "courier" | "viewer";
 export type AlertStatus = "AVAILABLE" | "DEPLETED";
 
 export interface User {

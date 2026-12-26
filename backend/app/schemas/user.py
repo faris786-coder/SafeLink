@@ -28,3 +28,7 @@ class Token(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class VerifyRequest(BaseModel):
+    passphrase: str = Field(min_length=1, max_length=128)

@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { BottomNav } from "./components/BottomNav";
 import { NavBar } from "./components/NavBar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminPage } from "./pages/AdminPage";
@@ -10,7 +11,7 @@ import { SyncPage } from "./pages/SyncPage";
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-gray-50 pb-16 dark:bg-gray-950">
       <NavBar />
       <main>
         <Routes>
@@ -20,7 +21,7 @@ export default function App() {
           <Route
             path="/new"
             element={
-              <ProtectedRoute roles={["admin", "responder"]}>
+              <ProtectedRoute roles={["admin", "clinic"]}>
                 <NewAlertPage />
               </ProtectedRoute>
             }
@@ -28,7 +29,7 @@ export default function App() {
           <Route
             path="/sync"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute roles={["admin", "clinic", "courier"]}>
                 <SyncPage />
               </ProtectedRoute>
             }
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <BottomNav />
     </div>
   );
 }

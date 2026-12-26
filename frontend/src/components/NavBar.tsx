@@ -12,7 +12,7 @@ export function NavBar() {
   return (
     <header className="border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
       <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 text-lg font-bold text-blue-700 dark:text-blue-400">
+        <Link to="/" className="flex items-center gap-2 text-lg font-bold text-brand-700 dark:text-brand-400">
           📍 {t("app.title")}
           <span
             className={
@@ -22,10 +22,6 @@ export function NavBar() {
           />
         </Link>
         <nav className="flex items-center gap-3 text-sm">
-          <Link to="/">{t("nav.feed")}</Link>
-          {user && <Link to="/new">{t("nav.newAlert")}</Link>}
-          {user && <Link to="/sync">{t("nav.sync")}</Link>}
-          {user?.role === "admin" && <Link to="/admin">{t("nav.admin")}</Link>}
           <select
             value={i18n.language}
             onChange={(e) => i18n.changeLanguage(e.target.value)}

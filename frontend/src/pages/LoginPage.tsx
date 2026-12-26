@@ -29,8 +29,11 @@ export function LoginPage() {
       });
       setSession(tokenResp.data, meResp.data);
       navigate("/");
-    } catch {
-      setError(t("common.error"));
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        t("common.error");
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -38,7 +41,7 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto mt-10 max-w-sm rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <h2 className="mb-4 text-center text-xl font-bold text-blue-700 dark:text-blue-400">
+      <h2 className="mb-4 text-center text-xl font-bold text-brand-700 dark:text-brand-400">
         {t("auth.loginTitle")}
       </h2>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -62,12 +65,12 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="rounded-lg bg-blue-700 p-3 font-bold text-white disabled:opacity-60"
+          className="rounded-lg bg-brand-700 p-3 font-bold text-white disabled:opacity-60"
         >
           {t("auth.submit")}
         </button>
       </form>
-      <Link to="/register" className="mt-3 block text-center text-sm text-blue-700 dark:text-blue-400">
+      <Link to="/register" className="mt-3 block text-center text-sm text-brand-700 dark:text-brand-400">
         {t("auth.noAccount")}
       </Link>
     </div>

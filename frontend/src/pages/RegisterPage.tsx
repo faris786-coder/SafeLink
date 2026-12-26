@@ -42,7 +42,7 @@ export function RegisterPage() {
 
   return (
     <div className="mx-auto mt-10 max-w-sm rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <h2 className="mb-4 text-center text-xl font-bold text-blue-700 dark:text-blue-400">
+      <h2 className="mb-4 text-center text-xl font-bold text-brand-700 dark:text-brand-400">
         {t("auth.registerTitle")}
       </h2>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -67,12 +67,12 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={loading}
-          className="rounded-lg bg-blue-700 p-3 font-bold text-white disabled:opacity-60"
+          className="rounded-lg bg-brand-700 p-3 font-bold text-white disabled:opacity-60"
         >
           {t("auth.submit")}
         </button>
       </form>
-      <Link to="/login" className="mt-3 block text-center text-sm text-blue-700 dark:text-blue-400">
+      <Link to="/login" className="mt-3 block text-center text-sm text-brand-700 dark:text-brand-400">
         {t("auth.haveAccount")}
       </Link>
     </div>

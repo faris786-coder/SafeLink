@@ -32,3 +32,38 @@ def test_refresh_token_issues_new_access_token(client):
     resp = client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
     assert resp.status_code == 200
     assert "access_token" in resp.json()
+
+
+def test_verify_courier_promotes_viewer_with_correct_passphrase(client):
+    register_and_login(client, email="admin@example.com")  # first user -> admin
+    tokens = register_and_login(client, email="viewer@example.com")
+    headers = auth_headers(tokens["access_token"])
+
+    resp = client.post("/auth/verify-courier", json={"passphrase": "arjix"}, headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["role"] == "courier"
+
+
+def test_verify_courier_rejects_wrong_passphrase(client):
+    register_and_login(client, email="admin@example.com")
+    tokens = register_and_login(client, email="viewer2@example.com")
+    headers = auth_headers(tokens["access_token"])
+
+    resp = client.post("/auth/verify-courier", json={"passphrase": "wrong"}, headers=headers)
+    assert resp.status_code == 400
+    me = client.get("/auth/me", headers=headers)
+    assert me.json()["role"] == "viewer"
+
+
+def test_verify_clinic_passphrase_does_not_also_grant_courier(client):
+    register_and_login(client, email="admin@example.com")
+    tokens = register_and_login(client, email="viewer3@example.com")
+    headers = auth_headers(tokens["access_token"])
+
+    # The courier passphrase must not work against the clinic endpoint.
+    resp = client.post("/auth/verify-clinic", json={"passphrase": "arjix"}, headers=headers)
+    assert resp.status_code == 400
+
+    resp = client.post("/auth/verify-clinic", json={"passphrase": "arjix-clinic"}, headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["role"] == "clinic"

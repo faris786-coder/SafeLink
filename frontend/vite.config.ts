@@ -14,8 +14,8 @@ export default defineConfig({
         name: 'SafeLink — Emergency Resource Network',
         short_name: 'SafeLink',
         description: 'Offline-first emergency resource coordination network.',
-        theme_color: '#0056b3',
-        background_color: '#f4f6f9',
+        theme_color: '#c2410c',
+        background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
         icons: [
