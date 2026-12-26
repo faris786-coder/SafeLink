@@ -1,6 +1,41 @@
 export type UserRole = "admin" | "clinic" | "courier" | "viewer";
 export type AlertStatus = "AVAILABLE" | "DEPLETED";
 
+export const STOCK_ITEMS = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+", "OXYGEN", "BEDS"] as const;
+export type StockItemType = (typeof STOCK_ITEMS)[number];
+export type StockStatus = "AVAILABLE" | "LOW" | "DEPLETED";
+
+export interface Node {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  contact_phone: string | null;
+  public_key: string | null;
+  created_at: string;
+}
+
+export interface StockItemRead {
+  id: string;
+  node_id: string;
+  item: StockItemType;
+  status: StockStatus;
+  note: string | null;
+  reported_by: string | null;
+  updated_at: string;
+}
+
+export interface MatchResult {
+  node_id: string;
+  node_name: string;
+  item: StockItemType;
+  status: StockStatus;
+  updated_at: string;
+  is_stale: boolean;
+  distance_km: number | null;
+  contact_phone: string | null;
+}
+
 export interface User {
   id: string;
   email: string;

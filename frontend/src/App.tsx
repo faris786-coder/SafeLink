@@ -1,28 +1,29 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { NavBar } from "./components/NavBar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminPage } from "./pages/AdminPage";
-import { FeedPage } from "./pages/FeedPage";
 import { LoginPage } from "./pages/LoginPage";
-import { NewAlertPage } from "./pages/NewAlertPage";
+import { MeshStatusPage } from "./pages/MeshStatusPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ReportStockPage } from "./pages/ReportStockPage";
 import { SyncPage } from "./pages/SyncPage";
 
 export default function App() {
+  const location = useLocation();
   return (
     <div className="min-h-screen bg-gray-50 pb-16 dark:bg-gray-950">
       <NavBar />
-      <main>
+      <main key={location.pathname} className="page-enter">
         <Routes>
-          <Route path="/" element={<FeedPage />} />
+          <Route path="/" element={<MeshStatusPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route
             path="/new"
             element={
               <ProtectedRoute roles={["admin", "clinic"]}>
-                <NewAlertPage />
+                <ReportStockPage />
               </ProtectedRoute>
             }
           />

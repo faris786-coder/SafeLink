@@ -1,0 +1,62 @@
+from tests.conftest import auth_headers, register_and_login
+from tests.test_alerts import make_responder
+
+
+def make_node(client, admin_headers, name="Shifa Hospital", lat=31.55, lng=74.35):
+    resp = client.post(
+        "/nodes",
+        json={"name": name, "lat": lat, "lng": lng, "contact_phone": "+92-300-0000000"},
+        headers=admin_headers,
+    )
+    assert resp.status_code == 201
+    return resp.json()["id"]
+
+
+def test_clinic_can_report_stock(client):
+    clinic_headers, admin_headers = make_responder(client)
+    node_id = make_node(client, admin_headers)
+
+    resp = client.put(
+        f"/nodes/{node_id}/stock/O-",
+        json={"status": "DEPLETED", "note": "Ran out this morning"},
+        headers=clinic_headers,
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "DEPLETED"
+    assert body["node_id"] == node_id
+
+
+def test_viewer_cannot_report_stock(client):
+    register_and_login(client, email="admin@example.com")
+    viewer_tokens = register_and_login(client, email="viewer@example.com")
+    admin_headers = auth_headers(
+        client.post("/auth/login", data={"username": "admin@example.com", "password": "password123"}).json()[
+            "access_token"
+        ]
+    )
+    node_id = make_node(client, admin_headers)
+
+    resp = client.put(
+        f"/nodes/{node_id}/stock/O-",
+        json={"status": "AVAILABLE"},
+        headers=auth_headers(viewer_tokens["access_token"]),
+    )
+    assert resp.status_code == 403
+
+
+def test_match_sorts_by_distance_and_flags_stale(client):
+    clinic_headers, admin_headers = make_responder(client)
+    near_id = make_node(client, admin_headers, name="Near Hospital", lat=31.55, lng=74.35)
+    far_id = make_node(client, admin_headers, name="Far Hospital", lat=24.86, lng=67.00)
+
+    client.put(f"/nodes/{near_id}/stock/O-", json={"status": "AVAILABLE"}, headers=clinic_headers)
+    client.put(f"/nodes/{far_id}/stock/O-", json={"status": "LOW"}, headers=clinic_headers)
+
+    resp = client.get("/stock/match", params={"item": "O-", "lat": 31.55, "lng": 74.35})
+    assert resp.status_code == 200
+    results = resp.json()
+    assert len(results) == 2
+    assert results[0]["node_id"] == near_id
+    assert results[0]["distance_km"] < results[1]["distance_km"]
+    assert all(r["is_stale"] is False for r in results)

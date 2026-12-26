@@ -17,7 +17,7 @@ export function FeedPage() {
   return (
     <div className="mx-auto max-w-2xl p-4">
       <VerifyBanner />
-      <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+      <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
         <h2 className="mb-3 border-b border-gray-200 pb-2 text-lg font-bold dark:border-gray-800">
           {t("feed.title")}
         </h2>
@@ -44,7 +44,7 @@ export function FeedPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
         {isLoading && <p className="text-center text-gray-500">{t("common.loading")}</p>}
         {!isLoading && alerts?.length === 0 && (
           <p className="text-center text-gray-500">{t("feed.empty")}</p>

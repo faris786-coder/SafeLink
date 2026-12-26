@@ -29,7 +29,7 @@ export function NewAlertPage() {
     <div className="mx-auto max-w-2xl p-4">
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900"
+        className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-5 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900"
       >
         <label className="text-sm font-bold text-gray-600 dark:text-gray-300">
           📍 {t("alert.location")}
