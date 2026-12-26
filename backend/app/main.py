@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app.api.routes import alerts, audit, auth, health, nodes, sms, stock, sync, users, ws
+from app.api.routes import alerts, audit, auth, devices, health, nodes, sms, stock, sync, users, ws
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.db import Base, engine
@@ -44,6 +44,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(alerts.router)
 app.include_router(nodes.router)
+app.include_router(devices.router)
 app.include_router(stock.router)
 app.include_router(audit.router)
 app.include_router(sms.router)

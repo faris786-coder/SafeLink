@@ -8,11 +8,13 @@ from app.api.deps import require_clinic
 from app.core.geo import haversine_km
 from app.core.ws_manager import manager
 from app.db import get_db
+from app.models.device_key import DeviceKey
 from app.models.node import Node
 from app.models.stock import StockItem, StockItemType
 from app.models.user import User
 from app.schemas.stock import MatchResult, StockItemRead, StockUpdate
 from app.services.audit import append_entry
+from app.services.signing import canonical_stock_message, verify_signature
 
 router = APIRouter(tags=["stock"])
 
@@ -31,6 +33,19 @@ async def report_stock(
     if node is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Node not found")
 
+    device_key = db.scalar(select(DeviceKey).where(DeviceKey.device_id == payload.device_id))
+    if device_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unknown device - register its key via /devices/register-key before reporting stock",
+        )
+    message = canonical_stock_message(payload.device_id, node_id, item.value, payload.status.value, payload.note)
+    if not verify_signature(device_key.public_key, message, payload.signature):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Signature verification failed - payload rejected as unsigned or tampered",
+        )
+
     row = db.scalar(
         select(StockItem).where(StockItem.node_id == node_id, StockItem.item == item)
     )
@@ -43,7 +58,14 @@ async def report_stock(
     db.commit()
     db.refresh(row)
 
-    append_entry(db, node_id=node_id, item=item.value, status=payload.status.value, actor_id=current_user.id)
+    append_entry(
+        db,
+        node_id=node_id,
+        item=item.value,
+        status=payload.status.value,
+        actor_id=current_user.id,
+        device_id=payload.device_id,
+    )
 
     await manager.broadcast(
         {"type": "stock.updated", "stock": StockItemRead.model_validate(row).model_dump(mode="json")}

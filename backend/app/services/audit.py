@@ -22,7 +22,7 @@ def _sign(digest: str) -> str:
 
 
 def append_entry(
-    db: Session, node_id: str, item: str, status: str, actor_id: str | None
+    db: Session, node_id: str, item: str, status: str, actor_id: str | None, device_id: str | None = None
 ) -> AuditLogEntry:
     last = db.scalar(select(AuditLogEntry).order_by(AuditLogEntry.seq.desc()).limit(1))
     prev_hash = last.hash if last else GENESIS_HASH
@@ -34,6 +34,7 @@ def append_entry(
         item=item,
         status=status,
         actor_id=actor_id,
+        device_id=device_id,
         timestamp=timestamp,
         prev_hash=prev_hash,
         hash=digest,

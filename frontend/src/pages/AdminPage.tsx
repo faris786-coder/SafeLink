@@ -190,6 +190,7 @@ export function AdminPage() {
                 <th className="pb-1.5">Node</th>
                 <th className="pb-1.5">Item</th>
                 <th className="pb-1.5">Status</th>
+                <th className="pb-1.5">Device</th>
                 <th className="pb-1.5">Hash</th>
               </tr>
             </thead>
@@ -200,6 +201,7 @@ export function AdminPage() {
                   <td className="py-1.5">{e.node_id.slice(0, 8)}</td>
                   <td className="py-1.5 font-sans">{e.item}</td>
                   <td className="py-1.5 font-sans">{e.status}</td>
+                  <td className="py-1.5 text-gray-400">{e.device_id ? e.device_id.slice(0, 8) : "—"}</td>
                   <td className="py-1.5 font-mono text-gray-400">{e.hash.slice(0, 10)}...</td>
                 </tr>
               ))}

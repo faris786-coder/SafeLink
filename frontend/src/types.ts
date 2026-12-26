@@ -32,6 +32,7 @@ export interface AuditEntry {
   item: string;
   status: string;
   actor_id: string | null;
+  device_id: string | null;
   timestamp: string;
   prev_hash: string;
   hash: string;

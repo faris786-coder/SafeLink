@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from "idb";
+import { signStockReport } from "./cryptoChain";
 import type { StockItemType, StockStatus } from "../types";
 
 export interface QueuedStockReport {
@@ -8,6 +9,8 @@ export interface QueuedStockReport {
   status: StockStatus;
   note?: string;
   queuedAt: string;
+  deviceId: string;
+  signature: string;
 }
 
 const DB_NAME = "safelink-offline";
@@ -31,9 +34,20 @@ function getDb() {
   return dbPromise;
 }
 
-export async function queueStockReport(report: Omit<QueuedStockReport, "id" | "queuedAt">): Promise<void> {
+export async function queueStockReport(
+  report: Pick<QueuedStockReport, "nodeId" | "item" | "status" | "note">
+): Promise<void> {
+  // Signed now, while still offline - the signature travels with the queued
+  // record so a courier can deliver it later without ever needing to re-sign.
+  const signed = await signStockReport(report.nodeId, report.item, report.status, report.note);
   const db = await getDb();
-  await db.put(STORE_NAME, { ...report, id: crypto.randomUUID(), queuedAt: new Date().toISOString() });
+  await db.put(STORE_NAME, {
+    ...report,
+    id: crypto.randomUUID(),
+    queuedAt: new Date().toISOString(),
+    deviceId: signed.device_id,
+    signature: signed.signature,
+  });
 }
 
 export async function getQueuedStockReports(): Promise<QueuedStockReport[]> {

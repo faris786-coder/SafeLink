@@ -8,6 +8,8 @@ from app.models.stock import StockItemType, StockStatus
 class StockUpdate(BaseModel):
     status: StockStatus
     note: str | None = Field(default=None, max_length=500)
+    device_id: str
+    signature: str  # base64 ECDSA signature over the canonical stock message
 
 
 class StockItemRead(BaseModel):

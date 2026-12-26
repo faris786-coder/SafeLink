@@ -1,3 +1,4 @@
+from tests.conftest import SignedDevice
 from tests.test_alerts import make_responder
 from tests.test_stock import make_node
 
@@ -5,9 +6,18 @@ from tests.test_stock import make_node
 def test_verify_chain_intact_after_reports(client):
     clinic_headers, admin_headers = make_responder(client)
     node_id = make_node(client, admin_headers)
+    device = SignedDevice(client, clinic_headers)
 
-    client.put(f"/nodes/{node_id}/stock/O-", json={"status": "AVAILABLE"}, headers=clinic_headers)
-    client.put(f"/nodes/{node_id}/stock/OXYGEN", json={"status": "LOW"}, headers=clinic_headers)
+    client.put(
+        f"/nodes/{node_id}/stock/O-",
+        json=device.sign_stock_report(node_id, "O-", "AVAILABLE"),
+        headers=clinic_headers,
+    )
+    client.put(
+        f"/nodes/{node_id}/stock/OXYGEN",
+        json=device.sign_stock_report(node_id, "OXYGEN", "LOW"),
+        headers=clinic_headers,
+    )
 
     resp = client.get("/audit/verify", headers=admin_headers)
     assert resp.status_code == 200
@@ -24,7 +34,12 @@ def test_verify_chain_intact_after_reports(client):
 def test_verify_chain_detects_tamper(client, db_session):
     clinic_headers, admin_headers = make_responder(client)
     node_id = make_node(client, admin_headers)
-    client.put(f"/nodes/{node_id}/stock/O-", json={"status": "AVAILABLE"}, headers=clinic_headers)
+    device = SignedDevice(client, clinic_headers)
+    client.put(
+        f"/nodes/{node_id}/stock/O-",
+        json=device.sign_stock_report(node_id, "O-", "AVAILABLE"),
+        headers=clinic_headers,
+    )
 
     # Directly corrupt stored content, simulating someone editing the DB by hand.
     from app.models.audit import AuditLogEntry

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { signStockReport } from "../lib/cryptoChain";
 import type { MatchResult, Node, StockItemRead, StockItemType, StockStatus } from "../types";
 
 export function useNodes() {
@@ -41,9 +42,11 @@ export function useReportStock() {
       status: StockStatus;
       note?: string;
     }) => {
+      const signed = await signStockReport(input.nodeId, input.item, input.status, input.note);
       const resp = await api.put<StockItemRead>(`/nodes/${input.nodeId}/stock/${input.item}`, {
         status: input.status,
         note: input.note || null,
+        ...signed,
       });
       return resp.data;
     },

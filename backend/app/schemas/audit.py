@@ -12,6 +12,7 @@ class AuditEntryRead(BaseModel):
     item: str
     status: str
     actor_id: str | None
+    device_id: str | None
     timestamp: datetime
     prev_hash: str
     hash: str
