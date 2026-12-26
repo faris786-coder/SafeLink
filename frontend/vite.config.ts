@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import legacy from '@vitejs/plugin-legacy'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -7,6 +8,19 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // JS-level safety net for older Android WebViews: transpiles modern
+    // syntax and polyfills missing APIs (Promise.allSettled,
+    // Object.fromEntries, etc.) so an old engine gets a working bundle
+    // instead of a blank white screen on a syntax error. This does NOT
+    // fix CSS: Tailwind v4 itself targets Chrome 111+/Safari 16.4+, so a
+    // WebView far below that will still render with visual glitches even
+    // though the JS and app logic keep working - most real Android 6+
+    // devices avoid this because WebView auto-updates via Play Store
+    // independently of OS version.
+    legacy({
+      targets: ['android >= 5', 'chrome >= 60', 'safari >= 11'],
+      modernPolyfills: true,
+    }),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['pwa-icon.svg'],

@@ -1,5 +1,9 @@
 ext {
-    minSdkVersion = 24
+    // 23 = Android 6.0 Marshmallow. Since Android 5.0, the system WebView
+    // updates independently via Play Store regardless of OS version, so
+    // most real devices on this floor still run a modern WebView - the app
+    // itself scales down via lib/deviceTier.ts rather than needing ES5.
+    minSdkVersion = 23
     compileSdkVersion = 36
     targetSdkVersion = 36
     androidxActivityVersion = '1.11.0'
