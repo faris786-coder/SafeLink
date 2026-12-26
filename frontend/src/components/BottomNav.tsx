@@ -12,6 +12,7 @@ interface Tab {
 
 const TABS: Tab[] = [
   { to: "/", icon: "🏥", label: "nav.meshStatus" },
+  { to: "/map", icon: "🗺️", label: "nav.map" },
   { to: "/new", icon: "➕", label: "nav.reportStock", roles: ["admin", "clinic"] },
   { to: "/sync", icon: "🚶", label: "nav.courier", roles: ["admin", "clinic", "courier"] },
   { to: "/admin", icon: "🛡️", label: "nav.adminAudit", roles: ["admin"] },

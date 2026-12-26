@@ -1,6 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
-import { MeshMap } from "../components/MeshMap";
 import { api } from "../lib/api";
 import { useNodes } from "../hooks/useStock";
 import { useSpeak } from "../hooks/useSpeak";
@@ -35,7 +34,6 @@ export function MeshStatusPage() {
   const nodesQuery = useNodes();
   const nodes = nodesQuery.data ?? [];
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [showMap, setShowMap] = useState(false);
   const speak = useSpeak();
 
   const stockQueries = useQueries({
@@ -60,11 +58,6 @@ export function MeshStatusPage() {
       beds: worst(items, ["BEDS"]),
     });
   });
-  const needyNode = nodes.find((n) => {
-    const s = summaries.get(n.id);
-    return s?.blood?.status === "DEPLETED" || s?.oxygen?.status === "DEPLETED" || s?.beds?.status === "DEPLETED";
-  });
-
   return (
     <div className="mx-auto max-w-2xl p-4">
       <div
@@ -76,36 +69,6 @@ export function MeshStatusPage() {
         <span className="text-2xl">{meshActive ? "🟢" : "🔴"}</span>
         {meshActive ? "MESH ACTIVE" : "NO NODES IN RANGE"}
       </div>
-
-      {meshActive && nodes.length > 0 && (
-        <button
-          onClick={() => setShowMap((v) => !v)}
-          className="mb-3 w-full rounded-lg bg-gray-800 p-2 text-sm font-bold text-white dark:bg-gray-700"
-        >
-          {showMap ? "Hide Map" : "🗺️ Show Map"}
-        </button>
-      )}
-
-      {showMap && (
-        <MeshMap
-          nodes={nodes}
-          nodeColor={(id) => {
-            const s = summaries.get(id);
-            const worstOne = [s?.blood, s?.oxygen, s?.beds].filter(Boolean) as StockItemRead[];
-            const status = worstOne.length
-              ? worstOne.reduce((a, b) => (SEVERITY[b.status] > SEVERITY[a.status] ? b : a)).status
-              : "AVAILABLE";
-            return status === "DEPLETED" ? "#dc2626" : status === "LOW" ? "#f59e0b" : "#16a34a";
-          }}
-          nodeLabel={(id) => {
-            const s = summaries.get(id);
-            return `Blood: ${s?.blood?.status ?? "no report"}, O₂: ${s?.oxygen?.status ?? "no report"}, Beds: ${
-              s?.beds?.status ?? "no report"
-            }`;
-          }}
-          nearestNeedyNodeId={needyNode?.id ?? null}
-        />
-      )}
 
       {nodesQuery.isLoading && <p className="text-center text-gray-500">Loading...</p>}
       {meshActive && nodes.length === 0 && (

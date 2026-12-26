@@ -48,3 +48,13 @@ button:active, a:active {
 .page-enter {
   animation: page-in 220ms ease both;
 }
+
+/* Dark map popups to match the black/orange mesh map theme. */
+.safelink-popup .leaflet-popup-content-wrapper,
+.safelink-popup .leaflet-popup-tip {
+  background: #18181b;
+  color: #f4f4f5;
+}
+.safelink-popup a.leaflet-popup-close-button {
+  color: #f4f4f5;
+}

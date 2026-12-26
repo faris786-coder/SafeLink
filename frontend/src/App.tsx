@@ -5,6 +5,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminPage } from "./pages/AdminPage";
 import { CourierPage } from "./pages/CourierPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MapPage } from "./pages/MapPage";
 import { MeshStatusPage } from "./pages/MeshStatusPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ReportStockPage } from "./pages/ReportStockPage";
@@ -17,6 +18,7 @@ export default function App() {
       <main key={location.pathname} className="page-enter">
         <Routes>
           <Route path="/" element={<MeshStatusPage />} />
+          <Route path="/map" element={<MapPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route
