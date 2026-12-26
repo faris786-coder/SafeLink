@@ -2,6 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
+import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
 // Vite doesn't resolve Leaflet's default marker image paths automatically.
@@ -41,16 +42,17 @@ function CinematicFit({ points }: { points: [number, number][] }) {
     if (points.length === 0) return;
     const bounds = points.length === 1 ? L.latLngBounds(points[0], points[0]) : L.latLngBounds(points);
     const timer = setTimeout(() => {
-      map.flyToBounds(bounds, { padding: [50, 50], maxZoom: 15, duration: 2.4, easeLinearity: 0.15 });
+      map.flyToBounds(bounds, { padding: [50, 50], maxZoom: 14, duration: 2.4, easeLinearity: 0.15 });
     }, 150);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [points.length]);
   return null;
 }
 
 export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) {
   const [myPos, setMyPos] = useState<[number, number] | null>(null);
+  const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
 
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition(
@@ -59,10 +61,19 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
     );
   }, []);
 
-  if (nodes.length === 0) return null;
+  // Every real hospital/clinic in the city, from OpenStreetMap - not just the
+  // ones you've registered as live-reporting nodes.
+  useEffect(() => {
+    if (!myPos) return;
+    fetchNearbyHospitals(myPos[0], myPos[1])
+      .then(setOsmHospitals)
+      .catch(() => setOsmHospitals([]));
+  }, [myPos]);
 
-  const points: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
-  const center = points[0];
+  const nodePoints: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
+  const osmPoints: [number, number][] = osmHospitals.map((h) => [h.lat, h.lng]);
+  const allPoints = myPos ? [...nodePoints, ...osmPoints, myPos] : [...nodePoints, ...osmPoints];
+  const fallbackCenter: [number, number] = myPos ?? nodePoints[0] ?? [31.5497, 74.3436];
 
   const needyNode = nodes.find((n) =>
     (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED")
@@ -71,8 +82,8 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
   return (
     <div className="mb-4 h-full overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
       <MapContainer
-        center={center}
-        zoom={2}
+        center={fallbackCenter}
+        zoom={myPos ? 13 : 2}
         zoomControl={false}
         style={{ height, width: "100%", background: "#000" }}
       >
@@ -80,7 +91,7 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
           attribution='&copy; OpenStreetMap, &copy; CARTO'
         />
-        <CinematicFit points={myPos ? [...points, myPos] : points} />
+        <CinematicFit points={allPoints} />
 
         {myPos && (
           <CircleMarker
@@ -91,6 +102,23 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
             <Popup className="safelink-popup">You are here</Popup>
           </CircleMarker>
         )}
+
+        {/* Real hospitals/clinics from OpenStreetMap - no live stock data, just location. */}
+        {osmHospitals.map((h) => (
+          <CircleMarker
+            key={h.id}
+            center={[h.lat, h.lng]}
+            radius={6}
+            pathOptions={{ color: "#60a5fa", weight: 2, fillColor: "#1e3a8a", fillOpacity: 0.7 }}
+          >
+            <Popup minWidth={160} className="safelink-popup">
+              <strong>{h.name}</strong>
+              <div className="text-xs text-gray-400">
+                From OpenStreetMap — not yet on the mesh, no live stock data.
+              </div>
+            </Popup>
+          </CircleMarker>
+        ))}
 
         {nodes.map((n) => {
           const items = stockByNode.get(n.id) ?? [];
