@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { EmptyState } from "../components/EmptyState";
+import { useNavigate } from "react-router-dom";
+import { ActionableEmptyState } from "../components/ActionableEmptyState";
+import { IconAdmin } from "../components/icons";
 import { useNodes, useNodeStock, useReportStock } from "../hooks/useStock";
 import { successFeedback, tapFeedback } from "../lib/haptics";
 import { queueStockReport } from "../lib/offlineStockQueue";
+import { useAuthStore } from "../store/auth";
 import type { StockItemType, StockStatus } from "../types";
 
 const BLOOD_TYPES: StockItemType[] = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
@@ -16,6 +19,8 @@ const STATUS_COLOR: Record<StockStatus, string> = {
 };
 
 export function ReportStockPage() {
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const nodesQuery = useNodes();
   const [nodeId, setNodeId] = useState("");
   const currentStock = useNodeStock(nodeId || undefined);
@@ -90,10 +95,19 @@ export function ReportStockPage() {
   if (!nodesQuery.isLoading && (nodesQuery.data?.length ?? 0) === 0) {
     return (
       <div className="mx-auto max-w-2xl p-4">
-        <EmptyState
+        <ActionableEmptyState
           icon="🏥"
           title="No node registered yet"
-          description="Ask an admin to register this hospital/clinic as a node before you can report stock."
+          description={
+            user?.role === "admin"
+              ? "Register this hospital/clinic as a node before you can report stock."
+              : "Ask an admin to register this hospital/clinic as a node before you can report stock."
+          }
+          actions={
+            user?.role === "admin"
+              ? [{ label: "Register a Node", icon: <IconAdmin className="h-4 w-4" />, onClick: () => navigate("/admin") }]
+              : []
+          }
         />
       </div>
     );

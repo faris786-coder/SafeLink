@@ -1,17 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { IconClock, IconCourier, IconUsers } from "../components/icons";
 import { useCourierSync } from "../hooks/useCourierSync";
 import { useNodes } from "../hooks/useStock";
 import { getQueuedStockReports, type QueuedStockReport } from "../lib/offlineStockQueue";
-import { exportChangesetFile, importChangesetFile, type SyncResult } from "../lib/sync";
+import { exportChangesetFile, importChangesetFile, type ExportResult, type SyncResult } from "../lib/sync";
+import { timeAgo } from "../lib/time";
 
 export function CourierPage() {
   const queryClient = useQueryClient();
-  const { pendingAlerts, pendingStock, busy, lastResult, justDelivered, syncNow } = useCourierSync();
-  const [fileResult, setFileResult] = useState<SyncResult | null>(null);
+  const { pendingAlerts, pendingStock, busy, lastResult, lastSyncAt, justDelivered, syncNow } = useCourierSync();
+  const [fileResult, setFileResult] = useState<(SyncResult & { checksum: string }) | null>(null);
+  const [exportResult, setExportResult] = useState<ExportResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nodesQuery = useNodes();
   const [queuedStock, setQueuedStock] = useState<QueuedStockReport[]>([]);
+  const [confirming, setConfirming] = useState(false);
 
   const totalCarried = pendingAlerts + pendingStock;
 
@@ -26,6 +30,10 @@ export function CourierPage() {
     setFileResult(result);
     queryClient.invalidateQueries({ queryKey: ["alerts"] });
     if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  async function runExport() {
+    setExportResult(await exportChangesetFile());
   }
 
   function smsLinkFor(report: QueuedStockReport): string | null {
@@ -44,19 +52,37 @@ export function CourierPage() {
       )}
 
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
-        <h2 className="mb-1 font-serif text-lg font-semibold">🚶 Courier</h2>
+        <h2 className="mb-1 flex items-center gap-2 font-serif text-lg font-semibold">
+          <IconCourier className="h-5 w-5 text-brand-700 dark:text-brand-400" /> Courier
+        </h2>
         <p className="mb-4 text-sm text-gray-500">
           Reports made offline stay on this phone until a node is reached.
         </p>
 
-        <div className="mb-4 rounded-lg bg-gray-50 p-3 text-sm font-semibold dark:bg-gray-800">
-          {totalCarried === 0
-            ? "Nothing carried right now — all synced."
-            : `Carrying ${totalCarried} payload(s): ${pendingAlerts} alert(s), ${pendingStock} stock report(s).`}
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">
+          <div className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+              <IconUsers className="h-3 w-3" /> Pending queue
+            </span>
+            <span className="font-bold tabular-nums">
+              {totalCarried === 0 ? "All synced" : `${totalCarried} payload(s)`}
+            </span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+              <IconClock className="h-3 w-3" /> Last sync
+            </span>
+            <span className="font-bold tabular-nums">{lastSyncAt ? timeAgo(lastSyncAt) : "Never"}</span>
+          </div>
+          {totalCarried > 0 && (
+            <p className="col-span-2 text-xs text-gray-500">
+              {pendingAlerts} alert(s), {pendingStock} stock report(s)
+            </p>
+          )}
         </div>
 
         <button
-          onClick={syncNow}
+          onClick={() => setConfirming(true)}
           disabled={busy}
           className="mb-4 w-full rounded-lg bg-brand-700 p-3 font-bold text-white disabled:opacity-60"
         >
@@ -65,8 +91,9 @@ export function CourierPage() {
 
         {lastResult && (
           <p className="mb-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-200">
-            Last delivery: {lastResult.created} created, {lastResult.updated} updated,{" "}
-            {lastResult.ignored_stale} already up to date.
+            Last delivery: <span className="tabular-nums">{lastResult.created}</span> created,{" "}
+            <span className="tabular-nums">{lastResult.updated}</span> updated,{" "}
+            <span className="tabular-nums">{lastResult.ignored_stale}</span> already up to date.
           </p>
         )}
 
@@ -107,23 +134,76 @@ export function CourierPage() {
         <hr className="my-4 border-gray-200 dark:border-gray-800" />
 
         <p className="mb-2 text-xs text-gray-500">No shared network? Exchange a changeset file instead:</p>
-        <button
-          onClick={() => exportChangesetFile()}
-          className="mb-2 w-full rounded-lg bg-gray-600 p-3 font-bold text-white"
-        >
+        <button onClick={runExport} className="mb-2 w-full rounded-lg bg-gray-800 p-3 font-bold text-white dark:bg-gray-700">
           📥 Export Changes as File
         </button>
-        <label className="block w-full cursor-pointer rounded-lg bg-gray-500 p-3 text-center font-bold text-white">
+        <label className="block w-full cursor-pointer rounded-lg bg-gray-800 p-3 text-center font-bold text-white dark:bg-gray-700">
           📤 Import Changes from File
           <input ref={fileInputRef} type="file" accept=".json" onChange={handleFileImport} className="hidden" />
         </label>
 
+        {exportResult && (
+          <p className="mt-4 font-mono text-xs text-gray-500">
+            Exported {exportResult.recordCount} record(s) · checksum {exportResult.checksum}
+          </p>
+        )}
         {fileResult && (
           <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
             Imported: {fileResult.created} created, {fileResult.updated} updated.
+            <br />
+            <span className="font-mono text-xs text-gray-500">checksum {fileResult.checksum}</span>
           </p>
         )}
       </div>
+
+      {confirming && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setConfirming(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl rounded-t-2xl border-t border-gray-200 bg-white p-5 shadow-lg dark:border-gray-800 dark:bg-gray-900"
+            style={{ animation: "page-in 220ms var(--ease-spring) both" }}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-300 dark:bg-gray-700" />
+            <h3 className="mb-2 font-serif text-lg font-semibold">Confirm full extraction</h3>
+            <div className="mb-4 flex flex-col gap-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Records</span>
+                <span className="font-bold tabular-nums">
+                  {pendingAlerts} alert(s), {pendingStock} stock report(s)
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Scope</span>
+                <span className="font-bold">Everything queued on this device</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Time</span>
+                <span className="font-bold tabular-nums">{new Date().toLocaleString()}</span>
+              </div>
+            </div>
+            <p className="mb-4 text-xs text-gray-500">
+              This will contact the nearest reachable node automatically and deliver every queued item above.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirming(false)}
+                className="flex-1 rounded-lg border border-gray-200 p-3 font-bold text-gray-600 dark:border-gray-800 dark:text-gray-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setConfirming(false);
+                  syncNow();
+                }}
+                className="flex-1 rounded-lg bg-brand-700 p-3 font-bold text-white"
+              >
+                Confirm & Extract
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

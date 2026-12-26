@@ -3,6 +3,9 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import { useMyLocation } from "../hooks/useMyLocation";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { MapFallbackCard } from "./MapFallbackCard";
+import { cachedTileCount } from "../lib/tileCache";
 import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
@@ -57,6 +60,10 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
   const { position: myPos, error: locationError, loading: locating, request: requestLocation } =
     useMyLocation();
   const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
+  const online = useOnlineStatus();
+  const [tileErrorCount, setTileErrorCount] = useState(0);
+  const [cachedTiles, setCachedTiles] = useState<number | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   const nodePoints: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
   const fallbackCenter: [number, number] = myPos ?? nodePoints[0] ?? DEFAULT_CENTER;
@@ -70,7 +77,11 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
       .then(setOsmHospitals)
       .catch(() => setOsmHospitals([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fallbackCenter[0], fallbackCenter[1]]);
+  }, [fallbackCenter[0], fallbackCenter[1], retryKey]);
+
+  useEffect(() => {
+    cachedTileCount().then(setCachedTiles);
+  }, [retryKey]);
 
   const osmPoints: [number, number][] = osmHospitals.map((h) => [h.lat, h.lng]);
   const allPoints = myPos ? [...nodePoints, ...osmPoints, myPos] : [...nodePoints, ...osmPoints];
@@ -79,9 +90,13 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
     (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED")
   );
 
+  // A genuinely broken state (offline, nothing painted yet) should show a
+  // readable recovery card instead of a black void that looks like a crash.
+  const showFallback = !online && tileErrorCount > 0;
+
   return (
     <div className="relative mb-4 h-full overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
-      {!myPos && (
+      {!myPos && !showFallback && (
         <div className="absolute inset-x-0 top-0 z-[1000] flex justify-center p-2">
           {locating ? (
             <span className="rounded-full bg-black/80 px-3 py-1.5 text-xs text-gray-300">
@@ -97,7 +112,22 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
           )}
         </div>
       )}
+
+      {showFallback && (
+        <MapFallbackCard
+          online={online}
+          cachedTileCount={cachedTiles}
+          locationDenied={!myPos}
+          onEnableLocation={requestLocation}
+          onRetry={() => {
+            setTileErrorCount(0);
+            setRetryKey((k) => k + 1);
+          }}
+        />
+      )}
+
       <MapContainer
+        key={retryKey}
         center={fallbackCenter}
         zoom={13}
         zoomControl={false}
@@ -106,6 +136,10 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
         <TileLayer
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
           attribution='&copy; OpenStreetMap, &copy; CARTO'
+          eventHandlers={{
+            tileerror: () => setTileErrorCount((c) => c + 1),
+            tileload: () => setTileErrorCount(0),
+          }}
         />
         <CinematicFit points={allPoints} />
 

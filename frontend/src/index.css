@@ -5,9 +5,25 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* Editorial warm-neutral + terracotta system (Mesh Map keeps its own
-     black/orange cinematic theme by design - these tokens drive everything
-     else: nav, cards, forms, buttons). */
+  /* ======================================================================
+     DESIGN TOKENS - role mapping (no new hues introduced anywhere in the
+     app; every screen draws from this single palette)
+     ----------------------------------------------------------------------
+     brand-600 / brand-700   primary action, links, active nav icon+label,
+                              focus rings - the one terracotta accent
+     brand-50 / brand-950    primary-action tint backgrounds (selected chip,
+                              active pill) in light/dark
+     gray-950 / gray-800     dark-stone secondary actions (Export/Import,
+                              Verify Chain) - never the primary accent
+     gray-200                hairline borders, the only border color in the app
+     gray-50 / gray-100      page background / subtle card-on-card contrast
+     gray-500                secondary/meta text (timestamps, captions)
+     green-500/600 (Tailwind default, unchanged) mesh-active, AVAILABLE
+     amber-500   (Tailwind default, unchanged)   LOW / warning / stale
+     red-500/600 (Tailwind default, unchanged)   DEPLETED / critical / locked
+     Mesh Map keeps its own black/orange cinematic theme by design - these
+     tokens drive every other screen: nav, cards, forms, buttons.
+     ====================================================================== */
 
   /* terracotta accent, replaces the old flat orange */
   --color-brand-50: #f5f4ef;

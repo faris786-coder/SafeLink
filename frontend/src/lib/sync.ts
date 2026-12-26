@@ -31,20 +31,46 @@ export async function importAlerts(alerts: Alert[]): Promise<SyncResult> {
   return resp.data;
 }
 
-export async function exportChangesetFile(): Promise<void> {
+/** Short hex digest so two people can eyeball-match a file over the phone
+ *  without reading the whole payload - a basic chain-of-custody check. */
+export async function sha256Hex(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 12);
+}
+
+export interface ExportResult {
+  checksum: string;
+  recordCount: number;
+  filename: string;
+}
+
+export async function exportChangesetFile(): Promise<ExportResult> {
   const resp = await api.get("/sync/export");
-  const blob = new Blob([JSON.stringify(resp.data, null, 2)], { type: "application/json" });
+  const text = JSON.stringify(resp.data, null, 2);
+  const checksum = await sha256Hex(text);
+  const recordCount = Array.isArray(resp.data?.alerts) ? resp.data.alerts.length : 0;
+  const filename = `safelink-sync-${Date.now()}.json`;
+
+  const blob = new Blob([text], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `safelink-sync-${Date.now()}.json`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+
+  return { checksum, recordCount, filename };
 }
 
-export async function importChangesetFile(file: File): Promise<SyncResult> {
+export async function importChangesetFile(file: File): Promise<SyncResult & { checksum: string }> {
   const text = await file.text();
+  const checksum = await sha256Hex(text);
   const parsed = JSON.parse(text);
   const alerts: Alert[] = parsed.alerts ?? parsed;
-  return importAlerts(alerts);
+  const result = await importAlerts(alerts);
+  return { ...result, checksum };
 }

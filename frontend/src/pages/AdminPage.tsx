@@ -105,8 +105,8 @@ export function AdminPage() {
         <h3 className="mb-3 text-sm font-bold uppercase text-gray-500">Mesh Nodes</h3>
         <ul className="mb-3 text-sm">
           {nodesQuery.data?.map((n) => (
-            <li key={n.id} className="border-b border-gray-100 py-1 dark:border-gray-800">
-              {n.name} ({n.lat.toFixed(3)}, {n.lng.toFixed(3)})
+            <li key={n.id} className="border-b border-gray-100 py-1.5 dark:border-gray-800">
+              {n.name} <span className="tabular-nums text-gray-500">({n.lat.toFixed(3)}, {n.lng.toFixed(3)})</span>
             </li>
           ))}
         </ul>
@@ -177,30 +177,30 @@ export function AdminPage() {
             }
           >
             {verifyResult.intact
-              ? `✅ Chain intact. ${verifyResult.record_count} records.`
-              : `❌ Chain broken at record #${verifyResult.broken_at_seq}.`}
+              ? <>✅ Chain intact. <span className="tabular-nums">{verifyResult.record_count}</span> records.</>
+              : <>❌ Chain broken at record #<span className="tabular-nums">{verifyResult.broken_at_seq}</span>.</>}
           </p>
         )}
 
         <div className="max-h-80 overflow-y-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs tabular-nums">
             <thead className="text-gray-500">
               <tr>
-                <th className="pb-1">Time</th>
-                <th className="pb-1">Node</th>
-                <th className="pb-1">Item</th>
-                <th className="pb-1">Status</th>
-                <th className="pb-1">Hash</th>
+                <th className="pb-1.5">Time</th>
+                <th className="pb-1.5">Node</th>
+                <th className="pb-1.5">Item</th>
+                <th className="pb-1.5">Status</th>
+                <th className="pb-1.5">Hash</th>
               </tr>
             </thead>
             <tbody>
               {auditLog?.map((e) => (
                 <tr key={e.seq} className="border-t border-gray-100 dark:border-gray-800">
-                  <td className="py-1">{new Date(e.timestamp).toLocaleString()}</td>
-                  <td className="py-1">{e.node_id.slice(0, 8)}</td>
-                  <td className="py-1">{e.item}</td>
-                  <td className="py-1">{e.status}</td>
-                  <td className="py-1 font-mono text-gray-400">{e.hash.slice(0, 10)}...</td>
+                  <td className="py-1.5">{new Date(e.timestamp).toLocaleString()}</td>
+                  <td className="py-1.5">{e.node_id.slice(0, 8)}</td>
+                  <td className="py-1.5 font-sans">{e.item}</td>
+                  <td className="py-1.5 font-sans">{e.status}</td>
+                  <td className="py-1.5 font-mono text-gray-400">{e.hash.slice(0, 10)}...</td>
                 </tr>
               ))}
             </tbody>

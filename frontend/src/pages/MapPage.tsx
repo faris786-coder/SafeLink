@@ -23,10 +23,17 @@ export function MapPage() {
       <h2 className="text-center text-sm font-bold uppercase tracking-wide text-brand-400">
         Mesh Map
       </h2>
-      <p className="mb-2 text-center text-[11px] text-gray-500">
-        Turn on location to see every hospital nearby — orange/red pins are mesh nodes reporting
-        live stock, blue pins are other hospitals from OpenStreetMap.
-      </p>
+      <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+        <span className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-gray-300">
+          <span className="h-2 w-2 rounded-full bg-[#fb923c]" /> You
+        </span>
+        <span className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-gray-300">
+          <span className="h-2 w-2 rounded-full bg-[#22c55e]" /> Mesh node (live)
+        </span>
+        <span className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-gray-300">
+          <span className="h-2 w-2 rounded-full bg-[#1e3a8a]" /> OSM hospital
+        </span>
+      </div>
       <div className="flex-1">
         <MeshMap nodes={nodes} stockByNode={stockByNode} height="100%" />
       </div>

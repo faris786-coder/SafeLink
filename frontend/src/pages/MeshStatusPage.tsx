@@ -1,10 +1,16 @@
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
-import { EmptyState } from "../components/EmptyState";
+import { useNavigate } from "react-router-dom";
+import { ActionableEmptyState } from "../components/ActionableEmptyState";
+import { IconAdmin } from "../components/icons";
 import { SkeletonCard } from "../components/Skeleton";
+import { TelemetryHeader } from "../components/TelemetryHeader";
 import { api } from "../lib/api";
+import { getDeviceId } from "../lib/device";
 import { useNodes } from "../hooks/useStock";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useSpeak } from "../hooks/useSpeak";
+import { useAuthStore } from "../store/auth";
 import type { StockItemRead, StockItemType, StockStatus } from "../types";
 
 const BLOOD_TYPES: StockItemType[] = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
@@ -37,6 +43,8 @@ export function MeshStatusPage() {
   const nodes = nodesQuery.data ?? [];
   const [expanded, setExpanded] = useState<string | null>(null);
   const speak = useSpeak();
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
 
   const stockQueries = useQueries({
     queries: nodes.map((n) => ({
@@ -45,8 +53,12 @@ export function MeshStatusPage() {
     })),
   });
 
-  const meshActive = nodesQuery.isSuccess;
+  const meshActive = nodesQuery.isSuccess && nodes.length > 0;
+  const online = useOnlineStatus();
   const now = Date.now();
+
+  const allTimestamps = stockQueries.flatMap((q) => (q.data ?? []).map((i) => new Date(i.updated_at).getTime()));
+  const lastSync = allTimestamps.length > 0 ? new Date(Math.max(...allTimestamps)) : null;
 
   const summaries = new Map<
     string,
@@ -62,15 +74,13 @@ export function MeshStatusPage() {
   });
   return (
     <div className="mx-auto max-w-2xl p-4">
-      <div
-        className={
-          "mb-4 flex items-center justify-center gap-3 rounded-xl p-4 text-center font-bold text-white shadow-md " +
-          (meshActive ? "bg-green-600" : "bg-red-600")
-        }
-      >
-        <span className="text-2xl">{meshActive ? "🟢" : "🔴"}</span>
-        {meshActive ? "MESH ACTIVE" : "NO NODES IN RANGE"}
-      </div>
+      <TelemetryHeader
+        active={meshActive}
+        peerCount={nodes.length}
+        online={online}
+        localNodeId={getDeviceId().slice(0, 8)}
+        lastSync={lastSync}
+      />
 
       {nodesQuery.isLoading && (
         <div className="flex flex-col gap-3">
@@ -78,11 +88,33 @@ export function MeshStatusPage() {
           <SkeletonCard />
         </div>
       )}
-      {meshActive && nodes.length === 0 && (
-        <EmptyState
+      {nodesQuery.isSuccess && nodes.length === 0 && (
+        <ActionableEmptyState
           icon="🏥"
           title="No hospitals registered yet"
-          description="Ask an admin to register this hospital or clinic as a mesh node."
+          description={
+            user?.role === "admin"
+              ? "Register this hospital or clinic as the first mesh node."
+              : "Ask an admin to register this hospital or clinic as a mesh node."
+          }
+          actions={
+            user?.role === "admin"
+              ? [{ label: "Register a Node", icon: <IconAdmin className="h-4 w-4" />, onClick: () => navigate("/admin") }]
+              : []
+          }
+          demoContent={
+            <div className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-md dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex items-center justify-between">
+                <p className="font-serif text-base font-semibold">City General Hospital</p>
+                <div className="flex items-center gap-3">
+                  <StatusDot item={{ status: "AVAILABLE" } as StockItemRead} label="Blood" />
+                  <StatusDot item={{ status: "LOW" } as StockItemRead} label="O₂" />
+                  <StatusDot item={{ status: "DEPLETED" } as StockItemRead} label="Beds" />
+                </div>
+              </div>
+              <p className="mt-1 text-xs text-gray-500">This is what a real reporting node looks like once registered.</p>
+            </div>
+          }
         />
       )}
 

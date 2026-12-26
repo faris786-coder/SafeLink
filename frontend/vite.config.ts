@@ -30,6 +30,29 @@ export default defineConfig({
             handler: 'NetworkFirst',
             options: { cacheName: 'safelink-api-cache', networkTimeoutSeconds: 3 },
           },
+          {
+            // Mesh Map basemap tiles - cache-first so a city you've already
+            // viewed stays visible offline instead of showing a black void.
+            urlPattern: ({ url }) => url.hostname.endsWith('basemaps.cartocdn.com'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'safelink-map-tiles',
+              expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // Nearby-hospital lookups - short-lived network-first cache so a
+            // repeat visit to the same area doesn't wait on Overpass again.
+            urlPattern: ({ url }) => url.hostname.endsWith('overpass-api.de'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'safelink-hospital-lookup',
+              networkTimeoutSeconds: 10,
+              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 6 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
         ],
       },
     }),

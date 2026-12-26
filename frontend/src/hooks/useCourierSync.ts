@@ -13,6 +13,7 @@ export function useCourierSync() {
   const [pendingStock, setPendingStock] = useState(0);
   const [busy, setBusy] = useState(false);
   const [lastResult, setLastResult] = useState<SyncResult | null>(null);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [justDelivered, setJustDelivered] = useState(false);
 
   const refreshCounts = useCallback(async () => {
@@ -28,6 +29,7 @@ export function useCourierSync() {
 
       const [alertResult, stockResult] = await Promise.all([runFullSync(), flushStockQueue()]);
       setLastResult(alertResult);
+      setLastSyncAt(new Date());
       await refreshCounts();
       queryClient.invalidateQueries({ queryKey: ["alerts"] });
       queryClient.invalidateQueries({ queryKey: ["node-stock"] });
@@ -54,5 +56,5 @@ export function useCourierSync() {
     };
   }, [refreshCounts, syncNow]);
 
-  return { pendingAlerts, pendingStock, busy, lastResult, justDelivered, syncNow };
+  return { pendingAlerts, pendingStock, busy, lastResult, lastSyncAt, justDelivered, syncNow };
 }
