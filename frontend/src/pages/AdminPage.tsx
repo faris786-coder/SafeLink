@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
+import { useMyLocation } from "../hooks/useMyLocation";
 import { useNodes } from "../hooks/useStock";
 import type { AuditEntry, Node, User, UserRole, VerifyChainResponse } from "../types";
 
@@ -62,12 +63,13 @@ export function AdminPage() {
     }
   }
 
-  function useMyLocation() {
-    navigator.geolocation.getCurrentPosition((pos) => {
-      setLat(pos.coords.latitude.toFixed(6));
-      setLng(pos.coords.longitude.toFixed(6));
-    });
-  }
+  const myLocation = useMyLocation(false);
+  useEffect(() => {
+    if (myLocation.position) {
+      setLat(myLocation.position[0].toFixed(6));
+      setLng(myLocation.position[1].toFixed(6));
+    }
+  }, [myLocation.position]);
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
@@ -134,11 +136,13 @@ export function AdminPage() {
           </div>
           <button
             type="button"
-            onClick={useMyLocation}
-            className="self-start text-xs font-bold text-brand-700 dark:text-brand-400"
+            onClick={myLocation.request}
+            disabled={myLocation.loading}
+            className="self-start text-xs font-bold text-brand-700 dark:text-brand-400 disabled:opacity-50"
           >
-            Use my current location
+            {myLocation.loading ? "Locating..." : "Use my current location"}
           </button>
+          {myLocation.error && <p className="text-xs text-red-600">{myLocation.error}</p>}
           <input
             placeholder="Contact phone (optional)"
             value={phone}

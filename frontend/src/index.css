@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Class-based dark mode so the in-app Theme setting (light/dark/system) can
+   override the OS preference, instead of being locked to prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Editorial warm-neutral + terracotta system (Mesh Map keeps its own
      black/orange cinematic theme by design - these tokens drive everything
@@ -44,11 +48,12 @@ body {
   color: #1a1918;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: #1a1918;
-    color: #faf9f5;
-  }
+/* .dark is toggled by useTheme.ts (light/dark/system setting), the single
+   source of truth - not the raw OS media query, so the in-app Theme choice
+   always wins. */
+:root.dark body {
+  background: #1a1918;
+  color: #faf9f5;
 }
 
 * {
@@ -115,11 +120,9 @@ button:active, a:active {
   border-radius: 0.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  .skeleton {
-    background: linear-gradient(90deg, #2a2622 25%, #332f2b 37%, #2a2622 63%);
-    background-size: 200% 100%;
-  }
+:root.dark .skeleton {
+  background: linear-gradient(90deg, #2a2622 25%, #332f2b 37%, #2a2622 63%);
+  background-size: 200% 100%;
 }
 
 /* Dark map popups to match the Mesh Map's own black/orange cinematic theme. */

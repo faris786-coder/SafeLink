@@ -12,6 +12,8 @@
   "dependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
+    "@capacitor/geolocation": "^9.0.1",
+    "@capacitor/haptics": "^9.0.0",
     "@tanstack/react-query": "^5.108.4",
     "axios": "^1.21.1",
     "i18next": "^27.2.10",

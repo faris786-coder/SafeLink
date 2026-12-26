@@ -2,6 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
+import { useMyLocation } from "../hooks/useMyLocation";
 import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
@@ -51,15 +52,9 @@ function CinematicFit({ points }: { points: [number, number][] }) {
 }
 
 export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) {
-  const [myPos, setMyPos] = useState<[number, number] | null>(null);
+  const { position: myPos, error: locationError, loading: locating, request: requestLocation } =
+    useMyLocation();
   const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
-
-  useEffect(() => {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setMyPos([pos.coords.latitude, pos.coords.longitude]),
-      () => {}
-    );
-  }, []);
 
   // Every real hospital/clinic in the city, from OpenStreetMap - not just the
   // ones you've registered as live-reporting nodes.
@@ -80,7 +75,23 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
   );
 
   return (
-    <div className="mb-4 h-full overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
+    <div className="relative mb-4 h-full overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
+      {!myPos && (
+        <div className="absolute inset-x-0 top-0 z-[1000] flex justify-center p-2">
+          {locating ? (
+            <span className="rounded-full bg-black/80 px-3 py-1.5 text-xs text-gray-300">
+              Finding hospitals near you...
+            </span>
+          ) : (
+            <button
+              onClick={requestLocation}
+              className="rounded-full bg-brand-700 px-3 py-1.5 text-xs font-bold text-white shadow-md"
+            >
+              {locationError ? "Location denied — tap to allow" : "Turn on location to see nearby hospitals"}
+            </button>
+          )}
+        </div>
+      )}
       <MapContainer
         center={fallbackCenter}
         zoom={myPos ? 13 : 2}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { useNodes, useNodeStock, useReportStock } from "../hooks/useStock";
+import { successFeedback, tapFeedback } from "../lib/haptics";
 import { queueStockReport } from "../lib/offlineStockQueue";
 import type { StockItemType, StockStatus } from "../types";
 
@@ -25,6 +26,7 @@ export function ReportStockPage() {
   const effectiveNodeId = nodeId || nodesQuery.data?.[0]?.id || "";
 
   function pick(item: StockItemType, status: StockStatus) {
+    tapFeedback();
     setSelections((prev) => ({ ...prev, [item]: status }));
   }
 
@@ -49,6 +51,7 @@ export function ReportStockPage() {
         ? `Broadcast ${delivered} item(s) signed and sent.`
         : `${delivered} sent, ${queued} queued offline — will deliver when a node is reached.`
     );
+    successFeedback();
     setSelections({});
   }
 
