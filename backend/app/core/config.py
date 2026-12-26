@@ -1,9 +1,17 @@
 from functools import lru_cache
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Absolute path so .env loads correctly regardless of the process's cwd at
+# import time (e.g. a WSGI server that chdir()s elsewhere before importing
+# the app) - a relative ".env" silently resolved to the wrong file in that
+# case, causing production to fall back to the dev-default SQLite path.
+_ENV_FILE = Path(__file__).resolve().parent.parent.parent / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
 
     ENV: str = "development"
     SECRET_KEY: str = "dev-secret-key-change-me"
