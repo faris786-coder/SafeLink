@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useCreateAlert } from "../hooks/useAlerts";
 import { useMyLocation } from "../hooks/useMyLocation";
 import { useNodes } from "../hooks/useStock";
+import { getEmergencyNumbers } from "../lib/emergencyNumbers";
 import { haversineKm } from "../lib/geo";
+import { SafetyDrawer } from "./SafetyDrawer";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 
 export function EmergencyButton() {
@@ -10,6 +12,8 @@ export function EmergencyButton() {
   const nodesQuery = useNodes();
   const createAlert = useCreateAlert();
   const [sent, setSent] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const localNumber = getEmergencyNumbers().entries[0];
 
   const nearest = (() => {
     const candidates = (nodesQuery.data ?? []).filter((n) => n.contact_phone);
@@ -36,36 +40,55 @@ export function EmergencyButton() {
   }
 
   return (
-    <div
-      className="fixed right-4 z-30 flex flex-col items-end gap-2"
-      style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
-    >
-      {sent && (
-        <div className="stagger-item rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white shadow-lg">
-          Emergency alert broadcast ✓
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        {nearest && (
-          <a
-            href={`tel:${nearest.contact_phone}`}
-            onClick={() => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-800 text-lg text-white shadow-lg dark:bg-gray-700"
-            aria-label={`Call ${nearest.name}`}
-            title={`Call ${nearest.name}`}
-          >
-            📞
-          </a>
+    <>
+      <div
+        className="fixed right-4 z-30 flex flex-col items-end gap-2"
+        style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
+      >
+        {sent && (
+          <div className="stagger-item rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white shadow-lg">
+            Emergency alert broadcast ✓
+          </div>
         )}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setSafetyOpen(true)}
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-lg text-gray-700 shadow-lg dark:bg-gray-800 dark:text-gray-200"
+            aria-label="Safety: emergency numbers, share location, medical ID, first aid"
+            title="Safety"
+          >
+            ℹ️
+          </button>
+          {nearest && (
+            <a
+              href={`tel:${nearest.contact_phone}`}
+              onClick={() => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})}
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-800 text-lg text-white shadow-lg dark:bg-gray-700"
+              aria-label={`Call ${nearest.name}`}
+              title={`Call ${nearest.name}`}
+            >
+              📞
+            </a>
+          )}
+          <a
+            href={localNumber ? `tel:${localNumber.number}` : undefined}
+            onClick={() => Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {})}
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-2xl text-white shadow-lg transition-transform active:scale-90"
+            aria-label={localNumber ? `Call ${localNumber.label} (${localNumber.number})` : "Emergency"}
+            title={localNumber ? `Call ${localNumber.label}` : undefined}
+          >
+            🆘
+          </a>
+        </div>
         <button
           onClick={broadcastEmergency}
           disabled={createAlert.isPending}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-2xl text-white shadow-lg transition-transform active:scale-90 disabled:opacity-60"
-          aria-label="Broadcast emergency alert"
+          className="rounded-full bg-gray-900/80 px-3 py-1.5 text-[10px] font-bold text-white shadow-md disabled:opacity-60 dark:bg-gray-700/80"
         >
-          🆘
+          {createAlert.isPending ? "Broadcasting..." : "Also broadcast to mesh"}
         </button>
       </div>
-    </div>
+      <SafetyDrawer open={safetyOpen} onClose={() => setSafetyOpen(false)} position={position} />
+    </>
   );
 }

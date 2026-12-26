@@ -9,6 +9,7 @@ import { api } from "../lib/api";
 import { getDeviceId } from "../lib/device";
 import { getPublicKeyForExport } from "../lib/cryptoChain";
 import { getEmergencyNumbers } from "../lib/emergencyNumbers";
+import { getMedicalId, setMedicalId } from "../lib/medicalId";
 import { clearMapCache, formatBytes, getStorageUsage, refreshOfflineMapData } from "../lib/offlineMapCache";
 import {
   getEffectiveTier,
@@ -94,8 +95,17 @@ export function SettingsPage() {
   const [mapRefreshing, setMapRefreshing] = useState(false);
 
   const [voice, setVoice] = useState(getVoiceSettings(i18n.language));
+  const [medicalId, setMedicalIdState] = useState(getMedicalId());
+  const [medicalIdSaved, setMedicalIdSaved] = useState(false);
 
   const emergencyNumbers = getEmergencyNumbers();
+
+  function saveMedicalId(e: React.FormEvent) {
+    e.preventDefault();
+    setMedicalId(medicalId);
+    setMedicalIdSaved(true);
+    setTimeout(() => setMedicalIdSaved(false), 3000);
+  }
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -410,6 +420,43 @@ export function SettingsPage() {
             className="h-5 w-5"
           />
         </label>
+      </SectionCard>
+
+      {/* Digital Medical ID - local-only, never sent to the backend */}
+      <SectionCard title="Digital Medical ID">
+        <p className="mb-3 text-xs text-gray-500">
+          Shown offline in the SOS Safety screen. Stays on this device only - never uploaded.
+        </p>
+        <form onSubmit={saveMedicalId} className="flex flex-col gap-2">
+          <input
+            placeholder="Blood type (e.g. O-)"
+            value={medicalId.bloodType}
+            onChange={(e) => setMedicalIdState((m) => ({ ...m, bloodType: e.target.value }))}
+            className="min-h-[48px] rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+          />
+          <textarea
+            placeholder="Allergies"
+            value={medicalId.allergies}
+            onChange={(e) => setMedicalIdState((m) => ({ ...m, allergies: e.target.value }))}
+            className="min-h-[48px] rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+          />
+          <textarea
+            placeholder="Current medications"
+            value={medicalId.medications}
+            onChange={(e) => setMedicalIdState((m) => ({ ...m, medications: e.target.value }))}
+            className="min-h-[48px] rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+          />
+          <textarea
+            placeholder="Medical conditions"
+            value={medicalId.conditions}
+            onChange={(e) => setMedicalIdState((m) => ({ ...m, conditions: e.target.value }))}
+            className="min-h-[48px] rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+          />
+          {medicalIdSaved && <p className="text-sm font-bold text-green-700 dark:text-green-400">Saved.</p>}
+          <button type="submit" className="min-h-[48px] rounded-lg bg-brand-700 p-2 text-sm font-bold text-white">
+            Save Medical ID
+          </button>
+        </form>
       </SectionCard>
 
       {/* App Info & Support */}
