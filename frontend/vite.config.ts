@@ -67,8 +67,27 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
+          {
+            // MapLibre/OpenFreeMap vector tiles, style JSON, fonts, and
+            // sprites for the 3D Mesh Map (High tier) - cache-first so a
+            // city already viewed in 3D stays usable offline too.
+            urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'safelink-vector-tiles',
+              expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
         ],
       },
     }),
   ],
+  // maplibre-gl loads its tile-parsing logic in a Web Worker whose URL
+  // breaks if Vite pre-bundles the package into .vite/deps - excluding it
+  // lets the worker resolve correctly from node_modules directly, in both
+  // dev and the production build.
+  optimizeDeps: {
+    exclude: ['maplibre-gl'],
+  },
 })

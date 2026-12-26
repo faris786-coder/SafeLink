@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav";
 import { EmergencyButton } from "./components/EmergencyButton";
@@ -6,15 +6,19 @@ import { NavBar } from "./components/NavBar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAccessibility } from "./hooks/useAccessibility";
 import { ensureDeviceRegistered } from "./lib/cryptoChain";
-import { AdminPage } from "./pages/AdminPage";
 import { CourierPage } from "./pages/CourierPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MapPage } from "./pages/MapPage";
 import { MeshStatusPage } from "./pages/MeshStatusPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ReportStockPage } from "./pages/ReportStockPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { useAuthStore } from "./store/auth";
+
+// Admin (virtualized audit log, user management) and Settings (large form
+// surface) are lazy-loaded - most sessions on a low-RAM device never visit
+// either, so there's no reason to parse/compile them on initial load.
+const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 export default function App() {
   const location = useLocation();
@@ -58,7 +62,9 @@ export default function App() {
             path="/admin"
             element={
               <ProtectedRoute roles={["admin"]}>
-                <AdminPage />
+                <Suspense fallback={null}>
+                  <AdminPage />
+                </Suspense>
               </ProtectedRoute>
             }
           />
@@ -66,7 +72,9 @@ export default function App() {
             path="/settings"
             element={
               <ProtectedRoute>
-                <SettingsPage />
+                <Suspense fallback={null}>
+                  <SettingsPage />
+                </Suspense>
               </ProtectedRoute>
             }
           />
