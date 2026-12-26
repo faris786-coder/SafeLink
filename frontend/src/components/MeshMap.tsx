@@ -51,24 +51,29 @@ function CinematicFit({ points }: { points: [number, number][] }) {
   return null;
 }
 
+const DEFAULT_CENTER: [number, number] = [31.5497, 74.3436];
+
 export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) {
   const { position: myPos, error: locationError, loading: locating, request: requestLocation } =
     useMyLocation();
   const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
 
-  // Every real hospital/clinic in the city, from OpenStreetMap - not just the
-  // ones you've registered as live-reporting nodes.
+  const nodePoints: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
+  const fallbackCenter: [number, number] = myPos ?? nodePoints[0] ?? DEFAULT_CENTER;
+
+  // Every real hospital/clinic nearby, from OpenStreetMap - not just the ones
+  // you've registered as live-reporting nodes. Runs off the real GPS fix once
+  // available, but falls back to a sane default center so the map always
+  // shows something real instead of staying zoomed out to the whole world.
   useEffect(() => {
-    if (!myPos) return;
-    fetchNearbyHospitals(myPos[0], myPos[1])
+    fetchNearbyHospitals(fallbackCenter[0], fallbackCenter[1])
       .then(setOsmHospitals)
       .catch(() => setOsmHospitals([]));
-  }, [myPos]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fallbackCenter[0], fallbackCenter[1]]);
 
-  const nodePoints: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
   const osmPoints: [number, number][] = osmHospitals.map((h) => [h.lat, h.lng]);
   const allPoints = myPos ? [...nodePoints, ...osmPoints, myPos] : [...nodePoints, ...osmPoints];
-  const fallbackCenter: [number, number] = myPos ?? nodePoints[0] ?? [31.5497, 74.3436];
 
   const needyNode = nodes.find((n) =>
     (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED")
@@ -94,7 +99,7 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
       )}
       <MapContainer
         center={fallbackCenter}
-        zoom={myPos ? 13 : 2}
+        zoom={13}
         zoomControl={false}
         style={{ height, width: "100%", background: "#000" }}
       >

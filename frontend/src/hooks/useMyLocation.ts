@@ -20,8 +20,23 @@ export function useMyLocation(auto = true) {
         setError("Location permission denied");
         return;
       }
-      const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
-      setPosition([pos.coords.latitude, pos.coords.longitude]);
+      try {
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 8000,
+          maximumAge: 60000,
+        });
+        setPosition([pos.coords.latitude, pos.coords.longitude]);
+      } catch {
+        // High-accuracy GPS fix can fail/timeout indoors - fall back to the
+        // faster, coarser network-based fix instead of giving up entirely.
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 300000,
+        });
+        setPosition([pos.coords.latitude, pos.coords.longitude]);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not get location");
     } finally {
