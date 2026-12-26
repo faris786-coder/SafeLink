@@ -47,7 +47,36 @@ export function useReportStock() {
       });
       return resp.data;
     },
-    onSuccess: (_, variables) => {
+    // Optimistic update: the status pill flips the instant you tap it, before
+    // the server confirms - rolled back automatically on failure.
+    onMutate: async (variables) => {
+      const key = ["node-stock", variables.nodeId];
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<StockItemRead[]>(key);
+
+      queryClient.setQueryData<StockItemRead[]>(key, (old = []) => {
+        const now = new Date().toISOString();
+        const existing = old.find((i) => i.item === variables.item);
+        const optimistic: StockItemRead = {
+          id: existing?.id ?? `optimistic-${variables.item}`,
+          node_id: variables.nodeId,
+          item: variables.item,
+          status: variables.status,
+          note: variables.note ?? existing?.note ?? null,
+          reported_by: existing?.reported_by ?? null,
+          updated_at: now,
+        };
+        return existing
+          ? old.map((i) => (i.item === variables.item ? optimistic : i))
+          : [...old, optimistic];
+      });
+
+      return { previous, key };
+    },
+    onError: (_err, _variables, context) => {
+      if (context) queryClient.setQueryData(context.key, context.previous);
+    },
+    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: ["node-stock", variables.nodeId] });
       queryClient.invalidateQueries({ queryKey: ["stock-match"] });
     },

@@ -42,7 +42,7 @@ export function RegisterPage() {
 
   return (
     <div className="mx-auto mt-10 max-w-sm rounded-xl border border-gray-200 bg-white p-6 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
-      <h2 className="mb-4 text-center text-xl font-bold text-brand-700 dark:text-brand-400">
+      <h2 className="mb-4 text-center font-serif text-xl font-semibold text-brand-700 dark:text-brand-400">
         {t("auth.registerTitle")}
       </h2>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">

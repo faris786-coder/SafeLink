@@ -72,7 +72,7 @@ export function AdminPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
-        <h2 className="mb-4 text-lg font-bold">{t("admin.title")}</h2>
+        <h2 className="mb-4 font-serif text-lg font-semibold">{t("admin.title")}</h2>
         <h3 className="mb-2 text-sm font-bold uppercase text-gray-500">{t("admin.users")}</h3>
         {isLoading && <p>{t("common.loading")}</p>}
         <table className="w-full text-sm">

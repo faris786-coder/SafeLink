@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyState } from "../components/EmptyState";
 import { useNodes, useNodeStock, useReportStock } from "../hooks/useStock";
 import { queueStockReport } from "../lib/offlineStockQueue";
 import type { StockItemType, StockStatus } from "../types";
@@ -86,12 +87,11 @@ export function ReportStockPage() {
   if (!nodesQuery.isLoading && (nodesQuery.data?.length ?? 0) === 0) {
     return (
       <div className="mx-auto max-w-2xl p-4">
-        <div className="rounded-xl border border-gray-200 bg-white p-6 text-center shadow-md dark:border-gray-800 dark:bg-gray-900">
-          <p className="font-bold">No node registered yet</p>
-          <p className="mt-1 text-sm text-gray-500">
-            Ask an admin to register this hospital/clinic as a node before you can report stock.
-          </p>
-        </div>
+        <EmptyState
+          icon="🏥"
+          title="No node registered yet"
+          description="Ask an admin to register this hospital/clinic as a node before you can report stock."
+        />
       </div>
     );
   }
@@ -99,7 +99,7 @@ export function ReportStockPage() {
   return (
     <div className="mx-auto max-w-2xl p-4">
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-md dark:border-gray-800 dark:bg-gray-900">
-        <h2 className="mb-3 text-lg font-bold">Report Stock</h2>
+        <h2 className="mb-3 font-serif text-lg font-semibold">Report Stock</h2>
 
         {(nodesQuery.data?.length ?? 0) > 1 && (
           <select

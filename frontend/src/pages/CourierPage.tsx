@@ -29,7 +29,7 @@ export function CourierPage() {
       )}
 
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
-        <h2 className="mb-1 text-lg font-bold">🚶 Courier</h2>
+        <h2 className="mb-1 font-serif text-lg font-semibold">🚶 Courier</h2>
         <p className="mb-4 text-sm text-gray-500">
           Reports made offline stay on this phone until a node is reached.
         </p>

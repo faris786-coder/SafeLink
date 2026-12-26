@@ -1,5 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
+import { EmptyState } from "../components/EmptyState";
+import { SkeletonCard } from "../components/Skeleton";
 import { api } from "../lib/api";
 import { useNodes } from "../hooks/useStock";
 import { useSpeak } from "../hooks/useSpeak";
@@ -70,11 +72,18 @@ export function MeshStatusPage() {
         {meshActive ? "MESH ACTIVE" : "NO NODES IN RANGE"}
       </div>
 
-      {nodesQuery.isLoading && <p className="text-center text-gray-500">Loading...</p>}
+      {nodesQuery.isLoading && (
+        <div className="flex flex-col gap-3">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      )}
       {meshActive && nodes.length === 0 && (
-        <p className="rounded-xl border border-gray-200 bg-white p-4 text-center text-gray-500 shadow-md dark:border-gray-800 dark:bg-gray-900">
-          No hospitals/clinics registered yet.
-        </p>
+        <EmptyState
+          icon="🏥"
+          title="No hospitals registered yet"
+          description="Ask an admin to register this hospital or clinic as a mesh node."
+        />
       )}
 
       <div className="flex flex-col gap-3">
@@ -93,8 +102,9 @@ export function MeshStatusPage() {
             <div
               key={node.id}
               onClick={() => setExpanded(isOpen ? null : node.id)}
+              style={{ "--i": idx } as React.CSSProperties}
               className={
-                "cursor-pointer rounded-xl border p-4 shadow-md transition-shadow hover:shadow-lg " +
+                "stagger-item cursor-pointer rounded-xl border p-4 shadow-md transition-shadow hover:shadow-lg " +
                 (stale
                   ? "border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
                   : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900")
@@ -102,7 +112,7 @@ export function MeshStatusPage() {
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-bold">{node.name}</p>
+                  <p className="font-serif text-base font-semibold">{node.name}</p>
                   {stale && (
                     <p className="text-xs font-bold text-amber-700 dark:text-amber-500">
                       STALE, VERIFY BY PHONE

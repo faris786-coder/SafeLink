@@ -12,7 +12,7 @@ export function NavBar() {
   return (
     <header className="border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
       <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 text-lg font-bold text-brand-700 dark:text-brand-400">
+        <Link to="/" className="flex items-center gap-2 font-serif text-lg font-semibold text-brand-700 dark:text-brand-400">
           📍 {t("app.title")}
           <span
             className={
