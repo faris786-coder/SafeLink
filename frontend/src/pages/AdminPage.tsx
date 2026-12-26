@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { useNodes } from "../hooks/useStock";
-import type { Node, User, UserRole } from "../types";
+import type { AuditEntry, Node, User, UserRole, VerifyChainResponse } from "../types";
 
 const ROLES: UserRole[] = ["viewer", "courier", "clinic", "admin"];
 
@@ -15,12 +15,27 @@ export function AdminPage() {
     queryFn: async () => (await api.get<User[]>("/users")).data,
   });
   const nodesQuery = useNodes();
+  const { data: auditLog } = useQuery({
+    queryKey: ["audit-log"],
+    queryFn: async () => (await api.get<AuditEntry[]>("/audit")).data,
+  });
+  const [verifyResult, setVerifyResult] = useState<VerifyChainResponse | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   const [name, setName] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  async function verifyChain() {
+    setVerifying(true);
+    try {
+      setVerifyResult((await api.get<VerifyChainResponse>("/audit/verify")).data);
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   async function changeRole(userId: string, role: UserRole) {
     await api.patch(`/users/${userId}/role`, { role });
@@ -135,6 +150,58 @@ export function AdminPage() {
             Register Node
           </button>
         </form>
+      </div>
+
+      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-md transition-shadow hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
+        <h3 className="mb-3 text-sm font-bold uppercase text-gray-500">Audit Log</h3>
+
+        <button
+          onClick={verifyChain}
+          disabled={verifying}
+          className="mb-3 w-full rounded-lg bg-gray-800 p-2 text-sm font-bold text-white disabled:opacity-60 dark:bg-gray-700"
+        >
+          {verifying ? "Verifying..." : "VERIFY CHAIN"}
+        </button>
+
+        {verifyResult && (
+          <p
+            className={
+              "mb-3 rounded-lg p-3 text-sm font-bold " +
+              (verifyResult.intact
+                ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
+                : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300")
+            }
+          >
+            {verifyResult.intact
+              ? `✅ Chain intact. ${verifyResult.record_count} records.`
+              : `❌ Chain broken at record #${verifyResult.broken_at_seq}.`}
+          </p>
+        )}
+
+        <div className="max-h-80 overflow-y-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-gray-500">
+              <tr>
+                <th className="pb-1">Time</th>
+                <th className="pb-1">Node</th>
+                <th className="pb-1">Item</th>
+                <th className="pb-1">Status</th>
+                <th className="pb-1">Hash</th>
+              </tr>
+            </thead>
+            <tbody>
+              {auditLog?.map((e) => (
+                <tr key={e.seq} className="border-t border-gray-100 dark:border-gray-800">
+                  <td className="py-1">{new Date(e.timestamp).toLocaleString()}</td>
+                  <td className="py-1">{e.node_id.slice(0, 8)}</td>
+                  <td className="py-1">{e.item}</td>
+                  <td className="py-1">{e.status}</td>
+                  <td className="py-1 font-mono text-gray-400">{e.hash.slice(0, 10)}...</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -3,11 +3,11 @@ import { BottomNav } from "./components/BottomNav";
 import { NavBar } from "./components/NavBar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminPage } from "./pages/AdminPage";
+import { CourierPage } from "./pages/CourierPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MeshStatusPage } from "./pages/MeshStatusPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ReportStockPage } from "./pages/ReportStockPage";
-import { SyncPage } from "./pages/SyncPage";
 
 export default function App() {
   const location = useLocation();
@@ -31,7 +31,7 @@ export default function App() {
             path="/sync"
             element={
               <ProtectedRoute roles={["admin", "clinic", "courier"]}>
-                <SyncPage />
+                <CourierPage />
               </ProtectedRoute>
             }
           />

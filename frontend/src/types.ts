@@ -25,6 +25,24 @@ export interface StockItemRead {
   updated_at: string;
 }
 
+export interface AuditEntry {
+  seq: number;
+  id: string;
+  node_id: string;
+  item: string;
+  status: string;
+  actor_id: string | null;
+  timestamp: string;
+  prev_hash: string;
+  hash: string;
+}
+
+export interface VerifyChainResponse {
+  intact: boolean;
+  record_count: number;
+  broken_at_seq: number | null;
+}
+
 export interface MatchResult {
   node_id: string;
   node_name: string;

@@ -12,6 +12,7 @@ from app.models.node import Node
 from app.models.stock import StockItem, StockItemType
 from app.models.user import User
 from app.schemas.stock import MatchResult, StockItemRead, StockUpdate
+from app.services.audit import append_entry
 
 router = APIRouter(tags=["stock"])
 
@@ -41,6 +42,8 @@ async def report_stock(
     row.reported_by = current_user.id
     db.commit()
     db.refresh(row)
+
+    append_entry(db, node_id=node_id, item=item.value, status=payload.status.value, actor_id=current_user.id)
 
     await manager.broadcast(
         {"type": "stock.updated", "stock": StockItemRead.model_validate(row).model_dump(mode="json")}

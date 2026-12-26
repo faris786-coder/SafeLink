@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNodes, useNodeStock, useReportStock } from "../hooks/useStock";
+import { queueStockReport } from "../lib/offlineStockQueue";
 import type { StockItemType, StockStatus } from "../types";
 
 const BLOOD_TYPES: StockItemType[] = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
@@ -30,10 +31,23 @@ export function ReportStockPage() {
     if (!effectiveNodeId) return;
     setResult(null);
     const entries = Object.entries(selections) as [StockItemType, StockStatus][];
+    let delivered = 0;
+    let queued = 0;
     for (const [item, status] of entries) {
-      await reportStock.mutateAsync({ nodeId: effectiveNodeId, item, status });
+      try {
+        if (!navigator.onLine) throw new Error("offline");
+        await reportStock.mutateAsync({ nodeId: effectiveNodeId, item, status });
+        delivered++;
+      } catch {
+        await queueStockReport({ nodeId: effectiveNodeId, item, status });
+        queued++;
+      }
     }
-    setResult(`Broadcast ${entries.length} item(s) signed and sent.`);
+    setResult(
+      queued === 0
+        ? `Broadcast ${delivered} item(s) signed and sent.`
+        : `${delivered} sent, ${queued} queued offline — will deliver when a node is reached.`
+    );
     setSelections({});
   }
 
