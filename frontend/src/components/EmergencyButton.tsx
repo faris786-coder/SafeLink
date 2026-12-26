@@ -36,7 +36,10 @@ export function EmergencyButton() {
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-30 flex flex-col items-end gap-2">
+    <div
+      className="fixed right-4 z-30 flex flex-col items-end gap-2"
+      style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
+    >
       {sent && (
         <div className="stagger-item rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white shadow-lg">
           Emergency alert broadcast ✓
@@ -47,7 +50,7 @@ export function EmergencyButton() {
           <a
             href={`tel:${nearest.contact_phone}`}
             onClick={() => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-800 text-lg text-white shadow-lg dark:bg-gray-700"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-800 text-lg text-white shadow-lg dark:bg-gray-700"
             aria-label={`Call ${nearest.name}`}
             title={`Call ${nearest.name}`}
           >

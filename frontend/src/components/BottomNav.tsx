@@ -27,7 +27,10 @@ export function BottomNav() {
   const user = useAuthStore((s) => s.user);
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white/95 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] backdrop-blur dark:border-gray-800 dark:bg-gray-900/95">
+    <nav
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white/95 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] backdrop-blur dark:border-gray-800 dark:bg-gray-900/95"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
       <div className="mx-auto flex max-w-2xl">
         {TABS.map((tab) => {
           // Logged-out visitors fall through to the normal link, which

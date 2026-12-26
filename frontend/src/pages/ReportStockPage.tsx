@@ -65,10 +65,12 @@ export function ReportStockPage() {
   }
 
   const Row = ({ item, label }: { item: StockItemType; label: string }) => (
-    <div className="flex items-center justify-between gap-2 border-b border-gray-100 py-2 dark:border-gray-800">
-      <span className="w-16 font-bold">{label}</span>
-      <div className="flex gap-1.5">
-        {STATUSES.map((s) => {
+    <div className="flex items-center justify-between gap-3 border-b border-gray-100 py-2 dark:border-gray-800">
+      <span className="w-14 shrink-0 font-bold">{label}</span>
+      {/* Segmented pill control - each cell is a real >=48px touch target,
+          not a cosmetic small chip, per the field-ergonomics requirement. */}
+      <div className="flex flex-1 overflow-hidden rounded-full border border-gray-200 dark:border-gray-700">
+        {STATUSES.map((s, idx) => {
           const selected = selections[item] === s;
           const isCurrent = !selections[item] && currentStatus(item) === s;
           return (
@@ -76,12 +78,13 @@ export function ReportStockPage() {
               key={s}
               onClick={() => pick(item, s)}
               className={
-                "rounded-full px-2.5 py-1 text-xs font-bold transition-transform " +
+                "min-h-[48px] flex-1 text-xs font-bold transition-colors " +
+                (idx > 0 ? "border-l border-gray-200 dark:border-gray-700 " : "") +
                 (selected
-                  ? STATUS_COLOR[s] + " scale-105"
+                  ? STATUS_COLOR[s]
                   : isCurrent
-                  ? STATUS_COLOR[s] + " opacity-70"
-                  : "bg-gray-100 text-gray-500 dark:bg-gray-800")
+                  ? STATUS_COLOR[s] + " opacity-60"
+                  : "bg-gray-50 text-gray-500 dark:bg-gray-800")
               }
             >
               {s === "AVAILABLE" ? "OK" : s === "LOW" ? "Low" : "Out"}

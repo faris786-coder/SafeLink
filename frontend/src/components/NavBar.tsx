@@ -5,10 +5,18 @@ import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useAuthStore } from "../store/auth";
 import { SettingsDrawer } from "./SettingsDrawer";
 
+const ROLE_LABEL: Record<string, string> = {
+  admin: "ADMIN",
+  clinic: "CLINIC",
+  courier: "COURIER",
+  viewer: "VIEWER",
+};
+
 export function NavBar() {
   const { t } = useTranslation();
   const online = useOnlineStatus();
   const isLocalOperator = useAuthStore((s) => s.isLocalOperator);
+  const user = useAuthStore((s) => s.user);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
@@ -36,7 +44,13 @@ export function NavBar() {
             </span>
           )}
         </Link>
-        <div className="w-7" />
+        {user ? (
+          <span className="rounded-full border border-gray-200 px-2 py-1 text-[10px] font-bold tracking-wide text-gray-500 dark:border-gray-800">
+            {ROLE_LABEL[user.role] ?? user.role}
+          </span>
+        ) : (
+          <div className="w-7" />
+        )}
       </div>
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </header>
