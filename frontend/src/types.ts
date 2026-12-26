@@ -60,6 +60,11 @@ export interface User {
   email: string;
   role: UserRole;
   is_active: boolean;
+  full_name: string | null;
+  phone: string | null;
+  organization: string | null;
+  badge_id: string | null;
+  emergency_contact: string | null;
   created_at: string;
 }
 

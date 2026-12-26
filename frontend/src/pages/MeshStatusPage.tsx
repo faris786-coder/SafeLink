@@ -5,6 +5,7 @@ import { ActionableEmptyState } from "../components/ActionableEmptyState";
 import { IconAdmin } from "../components/icons";
 import { SkeletonCard } from "../components/Skeleton";
 import { TelemetryHeader } from "../components/TelemetryHeader";
+import { VoiceQuickDial } from "../components/VoiceQuickDial";
 import { api } from "../lib/api";
 import { getDeviceId } from "../lib/device";
 import { useNodes } from "../hooks/useStock";
@@ -64,8 +65,10 @@ export function MeshStatusPage() {
     string,
     { blood: StockItemRead | null; oxygen: StockItemRead | null; beds: StockItemRead | null }
   >();
+  const stockByNode = new Map<string, StockItemRead[]>();
   nodes.forEach((n, idx) => {
     const items = stockQueries[idx]?.data ?? [];
+    stockByNode.set(n.id, items);
     summaries.set(n.id, {
       blood: worst(items, BLOOD_TYPES),
       oxygen: worst(items, ["OXYGEN"]),
@@ -81,6 +84,8 @@ export function MeshStatusPage() {
         localNodeId={getDeviceId().slice(0, 8)}
         lastSync={lastSync}
       />
+
+      {nodes.length > 0 && <VoiceQuickDial nodes={nodes} stockByNode={stockByNode} />}
 
       {nodesQuery.isLoading && (
         <div className="flex flex-col gap-3">

@@ -4,6 +4,7 @@ import { BottomNav } from "./components/BottomNav";
 import { EmergencyButton } from "./components/EmergencyButton";
 import { NavBar } from "./components/NavBar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { useAccessibility } from "./hooks/useAccessibility";
 import { ensureDeviceRegistered } from "./lib/cryptoChain";
 import { AdminPage } from "./pages/AdminPage";
 import { CourierPage } from "./pages/CourierPage";
@@ -12,11 +13,13 @@ import { MapPage } from "./pages/MapPage";
 import { MeshStatusPage } from "./pages/MeshStatusPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ReportStockPage } from "./pages/ReportStockPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { useAuthStore } from "./store/auth";
 
 export default function App() {
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
+  useAccessibility();
 
   // Generates (once) and registers this device's signing identity as soon
   // as there's a logged-in session to register it against - so by the time
@@ -56,6 +59,14 @@ export default function App() {
             element={
               <ProtectedRoute roles={["admin"]}>
                 <AdminPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <SettingsPage />
               </ProtectedRoute>
             }
           />

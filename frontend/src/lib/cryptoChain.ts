@@ -126,3 +126,11 @@ export async function signStockReport(
 export async function ensureDeviceRegistered(): Promise<void> {
   await getIdentity();
 }
+
+/** For the Settings > Account "export node key" backup action - the public
+ *  key only, never the private key, which never leaves this device. */
+export async function getPublicKeyForExport(): Promise<string | null> {
+  const db = await getDb();
+  const identity: StoredIdentity | undefined = await db.get(STORE_NAME, RECORD_ID);
+  return identity?.publicKeyB64 ?? null;
+}

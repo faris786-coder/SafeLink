@@ -55,6 +55,11 @@
 
 :root {
   color-scheme: light dark;
+  --text-scale: 1;
+}
+
+html {
+  font-size: calc(16px * var(--text-scale));
 }
 
 body {
@@ -62,6 +67,25 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: #faf9f5;
   color: #1a1918;
+}
+
+/* High Contrast (Settings > Appearance): stronger hairline borders and
+   full-strength text everywhere, for emergency readability in bright sun
+   or for low-vision users - without introducing any new hues. */
+.high-contrast {
+  --color-gray-200: #8f8a80;
+  --color-gray-300: #726c63;
+}
+.high-contrast.dark,
+:root.dark.high-contrast {
+  --color-gray-200: #726c63;
+  --color-gray-800: #44403a;
+}
+.high-contrast body {
+  color: #000;
+}
+:root.dark.high-contrast body {
+  color: #fff;
 }
 
 /* .dark is toggled by useTheme.ts (light/dark/system setting), the single
@@ -149,4 +173,19 @@ button:active, a:active {
 }
 .safelink-popup a.leaflet-popup-close-button {
   color: #f4f4f5;
+}
+
+/* Battery Saver / legacy-device mode (set by lib/deviceTier.ts): blur is one
+   of the most GPU-expensive CSS effects on old Adreno/Mali hardware, so swap
+   every backdrop-blur surface for a solid, equally-opaque one instead. */
+.tier-battery-saver .backdrop-blur {
+  backdrop-filter: none;
+  background-color: #fffdf9 !important;
+}
+:root.dark.tier-battery-saver .backdrop-blur {
+  background-color: #1f1e1c !important;
+}
+.tier-battery-saver * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
 }

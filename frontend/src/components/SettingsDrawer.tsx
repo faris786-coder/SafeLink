@@ -103,6 +103,16 @@ export function SettingsDrawer({ open, onClose }: Props) {
           </div>
         </div>
 
+        {user && (
+          <Link
+            to="/settings"
+            onClick={onClose}
+            className="rounded-lg border border-gray-200 p-3 text-sm font-semibold dark:border-gray-800"
+          >
+            ⚙️ All Settings
+          </Link>
+        )}
+
         {user?.role === "admin" && (
           <Link
             to="/admin"

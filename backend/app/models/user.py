@@ -26,6 +26,11 @@ class User(Base):
         Enum(UserRole, native_enum=False, length=20), default=UserRole.VIEWER, nullable=False
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    organization: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    badge_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    emergency_contact: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime, default=lambda: datetime.now(timezone.utc)
     )
