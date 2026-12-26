@@ -1,3 +1,5 @@
+from app.core.sms_codec import encode_mesh_sms
+from app.models.stock import StockItemType, StockStatus
 from tests.test_alerts import make_responder
 from tests.test_stock import make_node
 
@@ -19,11 +21,50 @@ def test_inbound_sms_updates_stock(client):
     )
     assert sms_resp.status_code == 200
     body = sms_resp.json()
-    assert body["node_id"] == node_id
-    assert body["status"] == "DEPLETED"
+    assert len(body) == 1
+    assert body[0]["node_id"] == node_id
+    assert body[0]["status"] == "DEPLETED"
 
     audit = client.get("/audit", headers=admin_headers).json()
     assert any(e["node_id"] == node_id and e["item"] == "O-" for e in audit)
+
+
+def test_inbound_sms_v2_multi_item(client):
+    _, admin_headers = make_responder(client)
+    resp = client.post(
+        "/nodes",
+        json={"name": "SMS Node v2", "lat": 31.5, "lng": 74.3, "contact_phone": "+923005551111"},
+        headers=admin_headers,
+    )
+    node_id = resp.json()["id"]
+
+    payload = encode_mesh_sms(
+        node_id, [(StockItemType.O_NEG, StockStatus.DEPLETED), (StockItemType.OXYGEN, StockStatus.LOW)]
+    )
+    assert len(payload) <= 140
+
+    sms_resp = client.post("/sms/inbound", data={"From": "+923005551111", "Body": payload})
+    assert sms_resp.status_code == 200
+    body = sms_resp.json()
+    assert len(body) == 2
+    statuses = {row["item"]: row["status"] for row in body}
+    assert statuses["O-"] == "DEPLETED"
+    assert statuses["OXYGEN"] == "LOW"
+
+
+def test_inbound_sms_v2_bad_checksum_rejected(client):
+    _, admin_headers = make_responder(client)
+    resp = client.post(
+        "/nodes",
+        json={"name": "SMS Node v2b", "lat": 31.5, "lng": 74.3, "contact_phone": "+923005552222"},
+        headers=admin_headers,
+    )
+    node_id = resp.json()["id"]
+    payload = encode_mesh_sms(node_id, [(StockItemType.O_NEG, StockStatus.DEPLETED)])
+    tampered = payload.replace(":D", ":A", 1)  # flip status, checksum no longer matches
+
+    sms_resp = client.post("/sms/inbound", data={"From": "+923005552222", "Body": tampered})
+    assert sms_resp.status_code == 400
 
 
 def test_inbound_sms_unknown_number_rejected(client):

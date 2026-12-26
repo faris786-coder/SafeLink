@@ -4,8 +4,17 @@ import { IconClock, IconCourier, IconUsers } from "../components/icons";
 import { useCourierSync } from "../hooks/useCourierSync";
 import { useNodes } from "../hooks/useStock";
 import { getQueuedStockReports, type QueuedStockReport } from "../lib/offlineStockQueue";
+import { encodeMeshSms } from "../lib/smsCodec";
 import { exportChangesetFile, importChangesetFile, type ExportResult, type SyncResult } from "../lib/sync";
 import { timeAgo } from "../lib/time";
+
+interface NodeSmsGroup {
+  nodeId: string;
+  nodeName: string;
+  phone: string | null;
+  reports: QueuedStockReport[];
+  smsHref: string | null;
+}
 
 export function CourierPage() {
   const queryClient = useQueryClient();
@@ -15,6 +24,7 @@ export function CourierPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nodesQuery = useNodes();
   const [queuedStock, setQueuedStock] = useState<QueuedStockReport[]>([]);
+  const [smsGroups, setSmsGroups] = useState<NodeSmsGroup[]>([]);
   const [confirming, setConfirming] = useState(false);
 
   const totalCarried = pendingAlerts + pendingStock;
@@ -22,6 +32,41 @@ export function CourierPage() {
   useEffect(() => {
     getQueuedStockReports().then(setQueuedStock);
   }, [pendingStock]);
+
+  useEffect(() => {
+    if (!nodesQuery.data) return;
+    let cancelled = false;
+
+    async function buildGroups() {
+      const byNode = new Map<string, QueuedStockReport[]>();
+      for (const r of queuedStock) {
+        byNode.set(r.nodeId, [...(byNode.get(r.nodeId) ?? []), r]);
+      }
+      const groups: NodeSmsGroup[] = [];
+      for (const [nodeId, reports] of byNode) {
+        const node = nodesQuery.data?.find((n) => n.id === nodeId);
+        let smsHref: string | null = null;
+        if (node?.contact_phone) {
+          try {
+            const body = await encodeMeshSms(
+              nodeId,
+              reports.map((r) => ({ item: r.item, status: r.status }))
+            );
+            smsHref = `sms:${node.contact_phone}?body=${encodeURIComponent(body)}`;
+          } catch {
+            smsHref = null;
+          }
+        }
+        groups.push({ nodeId, nodeName: node?.name ?? "Unknown node", phone: node?.contact_phone ?? null, reports, smsHref });
+      }
+      if (!cancelled) setSmsGroups(groups);
+    }
+
+    buildGroups();
+    return () => {
+      cancelled = true;
+    };
+  }, [queuedStock, nodesQuery.data]);
 
   async function handleFileImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -34,13 +79,6 @@ export function CourierPage() {
 
   async function runExport() {
     setExportResult(await exportChangesetFile());
-  }
-
-  function smsLinkFor(report: QueuedStockReport): string | null {
-    const node = nodesQuery.data?.find((n) => n.id === report.nodeId);
-    if (!node?.contact_phone) return null;
-    const body = `SL|${report.item}|${report.status}`;
-    return `sms:${node.contact_phone}?body=${encodeURIComponent(body)}`;
   }
 
   return (
@@ -97,36 +135,36 @@ export function CourierPage() {
           </p>
         )}
 
-        {queuedStock.length > 0 && (
+        {smsGroups.length > 0 && (
           <>
             <hr className="my-4 border-gray-200 dark:border-gray-800" />
             <p className="mb-2 text-xs font-bold uppercase text-gray-500">
-              No WiFi/data at all? Send a queued report by SMS instead
+              No WiFi/data at all? Send everything queued for a node in one compressed SMS
             </p>
             <div className="flex flex-col gap-2">
-              {queuedStock.map((r) => {
-                const smsHref = smsLinkFor(r);
-                return (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between rounded-lg border border-gray-200 p-2 text-sm dark:border-gray-800"
-                  >
-                    <span>
-                      {r.item}: {r.status.toLowerCase()}
-                    </span>
-                    {smsHref ? (
-                      <a
-                        href={smsHref}
-                        className="rounded-full bg-gray-800 px-3 py-1 text-xs font-bold text-white dark:bg-gray-700"
-                      >
-                        📲 SMS
-                      </a>
-                    ) : (
-                      <span className="text-xs text-gray-400">No node phone on file</span>
-                    )}
+              {smsGroups.map((g) => (
+                <div
+                  key={g.nodeId}
+                  className="flex items-center justify-between rounded-lg border border-gray-200 p-2 text-sm dark:border-gray-800"
+                >
+                  <div>
+                    <p className="font-semibold">{g.nodeName}</p>
+                    <p className="text-xs text-gray-500">
+                      {g.reports.map((r) => `${r.item}:${r.status.toLowerCase()}`).join(", ")}
+                    </p>
                   </div>
-                );
-              })}
+                  {g.smsHref ? (
+                    <a
+                      href={g.smsHref}
+                      className="shrink-0 rounded-full bg-gray-800 px-3 py-1 text-xs font-bold text-white dark:bg-gray-700"
+                    >
+                      📲 SMS
+                    </a>
+                  ) : (
+                    <span className="shrink-0 text-xs text-gray-400">No node phone on file</span>
+                  )}
+                </div>
+              ))}
             </div>
           </>
         )}
