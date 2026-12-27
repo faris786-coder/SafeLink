@@ -44,8 +44,12 @@ export function useAutoSmsFallback() {
       for (const [nodeId, reports] of byNode) {
         const node = nodes.find((n) => n.id === nodeId);
         if (!node?.contact_phone) continue;
+        // SMS's 140-char format has no room for a custom item's name - only
+        // the fixed blood/oxygen/bed types can go out over this channel.
+        const smsable = reports.filter((r) => r.item !== "CUSTOM");
+        if (smsable.length === 0) continue;
         try {
-          const body = await encodeMeshSms(nodeId, reports.map((r) => ({ item: r.item, status: r.status })));
+          const body = await encodeMeshSms(nodeId, smsable.map((r) => ({ item: r.item, status: r.status })));
           lastFiredRef.current = now;
           window.location.href = `sms:${node.contact_phone}?body=${encodeURIComponent(body)}`;
         } catch {

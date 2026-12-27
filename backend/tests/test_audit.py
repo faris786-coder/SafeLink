@@ -10,7 +10,7 @@ def test_verify_chain_intact_after_reports(client):
 
     client.put(
         f"/nodes/{node_id}/stock/O-",
-        json=device.sign_stock_report(node_id, "O-", "AVAILABLE"),
+        json=device.sign_stock_report(node_id, "O-", "HIGH"),
         headers=clinic_headers,
     )
     client.put(
@@ -37,7 +37,7 @@ def test_verify_chain_detects_tamper(client, db_session):
     device = SignedDevice(client, clinic_headers)
     client.put(
         f"/nodes/{node_id}/stock/O-",
-        json=device.sign_stock_report(node_id, "O-", "AVAILABLE"),
+        json=device.sign_stock_report(node_id, "O-", "HIGH"),
         headers=clinic_headers,
     )
 

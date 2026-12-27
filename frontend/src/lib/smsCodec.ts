@@ -8,7 +8,7 @@ import type { StockItemType, StockStatus } from "../types";
  */
 
 const PREFIX = "MESH";
-const STATUS_CHAR: Record<StockStatus, string> = { AVAILABLE: "A", LOW: "L", DEPLETED: "D" };
+const STATUS_CHAR: Record<StockStatus, string> = { HIGH: "H", MEDIUM: "M", LOW: "L", DEPLETED: "D" };
 
 export function shortNodeCode(nodeId: string): string {
   return "N" + nodeId.replace(/-/g, "").slice(0, 3);

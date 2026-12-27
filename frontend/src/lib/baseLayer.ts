@@ -24,3 +24,10 @@ export const SATELLITE_ATTRIBUTION = "Tiles &copy; Esri";
 export const STREET_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
 export const STREET_ATTRIBUTION = "Tiles &copy; Esri";
+
+/** Esri's free "reference" overlay - roads, borders, and place labels with
+ *  a transparent background, meant to sit on top of World_Imagery. Without
+ *  this, satellite mode is just unlabeled photography; with it, satellite
+ *  behaves like Google Maps' "hybrid" view. */
+export const SATELLITE_LABELS_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";

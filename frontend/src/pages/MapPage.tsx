@@ -65,6 +65,7 @@ export function MapPage() {
   const [selectedFacility, setSelectedFacility] = useState<HealthFacility | null>(null);
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
+  const [routeFailed, setRouteFailed] = useState(false);
   const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
 
   const filteredFacilities = useMemo(
@@ -85,14 +86,18 @@ export function MapPage() {
   function selectFacility(facility: HealthFacility) {
     setSelectedFacility(facility);
     setRoute(null);
+    setRouteFailed(false);
     setFlyTarget([facility.lat, facility.lng]);
   }
 
   async function showRoute() {
     if (!myPos || !selectedFacility) return;
     setRouteLoading(true);
+    setRouteFailed(false);
     try {
-      setRoute(await fetchDrivingRoute(myPos[0], myPos[1], selectedFacility.lat, selectedFacility.lng));
+      const result = await fetchDrivingRoute(myPos[0], myPos[1], selectedFacility.lat, selectedFacility.lng);
+      setRoute(result);
+      if (!result) setRouteFailed(true);
     } finally {
       setRouteLoading(false);
     }
@@ -229,9 +234,11 @@ export function MapPage() {
           onClose={() => {
             setSelectedFacility(null);
             setRoute(null);
+            setRouteFailed(false);
           }}
           onShowRoute={showRoute}
           routeLoading={routeLoading}
+          routeFailed={routeFailed}
           route={route ? { distanceKm: route.distanceKm, durationMin: route.durationMin } : null}
         />
       )}

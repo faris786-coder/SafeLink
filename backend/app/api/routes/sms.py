@@ -6,7 +6,7 @@ from app.core.sms_codec import SmsDecodeError, decode_mesh_sms, decode_report
 from app.core.ws_manager import manager
 from app.db import get_db
 from app.models.node import Node
-from app.models.stock import StockItem
+from app.models.stock import StockItem, StockItemType
 from app.schemas.stock import StockItemRead
 from app.services.audit import append_entry
 
@@ -50,7 +50,15 @@ async def inbound_sms(
 
     updated_rows = []
     for item, report_status in items:
-        row = db.scalar(select(StockItem).where(StockItem.node_id == node.id, StockItem.item == item))
+        if item == StockItemType.CUSTOM:
+            # SMS's 140-char format has no room to carry a custom item's
+            # name - custom items can only be reported from the app itself.
+            continue
+        row = db.scalar(
+            select(StockItem).where(
+                StockItem.node_id == node.id, StockItem.item == item, StockItem.custom_label.is_(None)
+            )
+        )
         if row is None:
             row = StockItem(node_id=node.id, item=item)
             db.add(row)

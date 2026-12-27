@@ -34,7 +34,7 @@ def test_unsigned_report_is_rejected(client):
     device = SignedDevice(client, clinic_headers)
 
     signed = device.sign_stock_report(node_id, "O-", "DEPLETED")
-    tampered = {**signed, "status": "AVAILABLE"}  # flip status after signing, keep the old signature
+    tampered = {**signed, "status": "HIGH"}  # flip status after signing, keep the old signature
     resp = client.put(f"/nodes/{node_id}/stock/O-", json=tampered, headers=clinic_headers)
     assert resp.status_code == 400
 
@@ -45,7 +45,7 @@ def test_unknown_device_is_rejected(client):
 
     resp = client.put(
         f"/nodes/{node_id}/stock/O-",
-        json={"status": "AVAILABLE", "device_id": "never-registered", "signature": "bogus"},
+        json={"status": "HIGH", "device_id": "never-registered", "signature": "bogus"},
         headers=clinic_headers,
     )
     assert resp.status_code == 400
@@ -65,7 +65,7 @@ def test_viewer_cannot_report_stock(client):
 
     resp = client.put(
         f"/nodes/{node_id}/stock/O-",
-        json=device.sign_stock_report(node_id, "O-", "AVAILABLE"),
+        json=device.sign_stock_report(node_id, "O-", "HIGH"),
         headers=viewer_headers,
     )
     assert resp.status_code == 403
@@ -79,7 +79,7 @@ def test_match_sorts_by_distance_and_flags_stale(client):
 
     client.put(
         f"/nodes/{near_id}/stock/O-",
-        json=device.sign_stock_report(near_id, "O-", "AVAILABLE"),
+        json=device.sign_stock_report(near_id, "O-", "HIGH"),
         headers=clinic_headers,
     )
     client.put(
@@ -95,3 +95,42 @@ def test_match_sorts_by_distance_and_flags_stale(client):
     assert results[0]["node_id"] == near_id
     assert results[0]["distance_km"] < results[1]["distance_km"]
     assert all(r["is_stale"] is False for r in results)
+
+
+def test_clinic_can_report_two_distinct_custom_items(client):
+    clinic_headers, admin_headers = make_responder(client)
+    node_id = make_node(client, admin_headers)
+    device = SignedDevice(client, clinic_headers)
+
+    resp = client.put(
+        f"/nodes/{node_id}/stock/CUSTOM",
+        json=device.sign_stock_report(node_id, "CUSTOM", "LOW", custom_label="Ventilators"),
+        headers=clinic_headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["custom_label"] == "Ventilators"
+
+    resp = client.put(
+        f"/nodes/{node_id}/stock/CUSTOM",
+        json=device.sign_stock_report(node_id, "CUSTOM", "DEPLETED", custom_label="N95 Masks"),
+        headers=clinic_headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["custom_label"] == "N95 Masks"
+
+    items = client.get(f"/nodes/{node_id}/stock").json()
+    custom_items = {i["custom_label"]: i["status"] for i in items if i["item"] == "CUSTOM"}
+    assert custom_items == {"Ventilators": "LOW", "N95 Masks": "DEPLETED"}
+
+
+def test_custom_item_requires_a_label(client):
+    clinic_headers, admin_headers = make_responder(client)
+    node_id = make_node(client, admin_headers)
+    device = SignedDevice(client, clinic_headers)
+
+    resp = client.put(
+        f"/nodes/{node_id}/stock/CUSTOM",
+        json=device.sign_stock_report(node_id, "CUSTOM", "LOW"),
+        headers=clinic_headers,
+    )
+    assert resp.status_code == 400

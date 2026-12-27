@@ -41,11 +41,13 @@ export function useReportStock() {
       item: StockItemType;
       status: StockStatus;
       note?: string;
+      customLabel?: string;
     }) => {
-      const signed = await signStockReport(input.nodeId, input.item, input.status, input.note);
+      const signed = await signStockReport(input.nodeId, input.item, input.status, input.note, input.customLabel);
       const resp = await api.put<StockItemRead>(`/nodes/${input.nodeId}/stock/${input.item}`, {
         status: input.status,
         note: input.note || null,
+        custom_label: input.customLabel || null,
         ...signed,
       });
       return resp.data;
@@ -59,19 +61,20 @@ export function useReportStock() {
 
       queryClient.setQueryData<StockItemRead[]>(key, (old = []) => {
         const now = new Date().toISOString();
-        const existing = old.find((i) => i.item === variables.item);
+        const sameItem = (i: StockItemRead) =>
+          i.item === variables.item && (i.custom_label ?? null) === (variables.customLabel ?? null);
+        const existing = old.find(sameItem);
         const optimistic: StockItemRead = {
-          id: existing?.id ?? `optimistic-${variables.item}`,
+          id: existing?.id ?? `optimistic-${variables.item}-${variables.customLabel ?? ""}`,
           node_id: variables.nodeId,
           item: variables.item,
+          custom_label: variables.customLabel ?? existing?.custom_label ?? null,
           status: variables.status,
           note: variables.note ?? existing?.note ?? null,
           reported_by: existing?.reported_by ?? null,
           updated_at: now,
         };
-        return existing
-          ? old.map((i) => (i.item === variables.item ? optimistic : i))
-          : [...old, optimistic];
+        return existing ? old.map((i) => (sameItem(i) ? optimistic : i)) : [...old, optimistic];
       });
 
       return { previous, key };

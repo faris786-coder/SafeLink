@@ -25,8 +25,9 @@ export function createPinIcon(fillColor: string, glyph: string, size = 34): L.Di
 }
 
 export const PIN_COLORS = {
-  meshAvailable: "#22c55e",
-  meshLow: "#f59e0b",
+  meshHigh: "#22c55e",
+  meshMedium: "#eab308",
+  meshLow: "#f97316",
   meshDepleted: "#ef4444",
   meshUnknown: "#6b7280",
   me: "#fb923c",

@@ -41,5 +41,7 @@ def verify_signature(public_key_b64: str, message: str, signature_b64: str) -> b
         return False
 
 
-def canonical_stock_message(device_id: str, node_id: str, item: str, status: str, note: str | None) -> str:
-    return f"{device_id}|{node_id}|{item}|{status}|{note or ''}"
+def canonical_stock_message(
+    device_id: str, node_id: str, item: str, status: str, note: str | None, custom_label: str | None = None
+) -> str:
+    return f"{device_id}|{node_id}|{item}|{status}|{note or ''}|{custom_label or ''}"

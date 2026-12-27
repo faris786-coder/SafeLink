@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import type { BaseLayer } from "../lib/baseLayer";
-import { SATELLITE_TILE_URL } from "../lib/baseLayer";
+import { SATELLITE_LABELS_TILE_URL, SATELLITE_TILE_URL } from "../lib/baseLayer";
 import { CATEGORY_COLOR } from "../lib/mapPins";
 import type { HealthFacility } from "../lib/healthFacilities";
 import { MapFallbackCard } from "./MapFallbackCard";
@@ -30,16 +30,27 @@ const SATELLITE_STYLE: StyleSpecification = {
       tileSize: 256,
       attribution: "Tiles &copy; Esri",
     },
+    // Transparent roads/borders/place-name overlay on top of the raw
+    // imagery - without it satellite mode is just unlabeled photography.
+    "satellite-labels": {
+      type: "raster",
+      tiles: [SATELLITE_LABELS_TILE_URL],
+      tileSize: 256,
+    },
   },
-  layers: [{ id: "satellite", type: "raster", source: "satellite" }],
+  layers: [
+    { id: "satellite", type: "raster", source: "satellite" },
+    { id: "satellite-labels", type: "raster", source: "satellite-labels" },
+  ],
 };
 
 const DEFAULT_CENTER: [number, number] = [74.3436, 31.5497]; // [lng, lat]
 
-const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
+const SEVERITY: Record<StockStatus, number> = { HIGH: 0, MEDIUM: 1, LOW: 2, DEPLETED: 3 };
 const STATUS_COLOR: Record<StockStatus, string> = {
-  AVAILABLE: "#22c55e",
-  LOW: "#f59e0b",
+  HIGH: "#22c55e",
+  MEDIUM: "#eab308",
+  LOW: "#f97316",
   DEPLETED: "#ef4444",
 };
 
@@ -113,11 +124,41 @@ export function MeshMap3D({
       });
     }
     if (!map.getSource("facilities")) {
-      map.addSource("facilities", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      // Clustering built into the GeoJSON source itself - a dense city can
+      // easily have 100+ pins across all 8 categories, which would otherwise
+      // overlap into an unreadable blob at lower zoom levels.
+      map.addSource("facilities", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+        cluster: true,
+        clusterMaxZoom: 15,
+        clusterRadius: 50,
+      });
+      map.addLayer({
+        id: "facilities-cluster-circle",
+        type: "circle",
+        source: "facilities",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 25, 24],
+          "circle-color": "#1e3a8a",
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      });
+      map.addLayer({
+        id: "facilities-cluster-count",
+        type: "symbol",
+        source: "facilities",
+        filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 12, "text-font": ["Noto Sans Bold"] },
+        paint: { "text-color": "#ffffff" },
+      });
       map.addLayer({
         id: "facilities-circle",
         type: "circle",
         source: "facilities",
+        filter: ["!", ["has", "point_count"]],
         paint: {
           "circle-radius": 6,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,6 +167,19 @@ export function MeshMap3D({
           "circle-stroke-color": "#ffffff",
         },
       });
+      map.on("click", "facilities-cluster-circle", async (e: MapLayerMouseEvent) => {
+        const feature = e.features?.[0];
+        const clusterId = feature?.properties?.cluster_id;
+        if (clusterId == null) return;
+        const source = map.getSource("facilities") as GeoJSONSource;
+        const zoom = await source.getClusterExpansionZoom(clusterId);
+        const geometry = feature!.geometry;
+        if (geometry.type !== "Point") return;
+        const [lng, lat] = geometry.coordinates;
+        map.easeTo({ center: [lng, lat], zoom });
+      });
+      map.on("mouseenter", "facilities-cluster-circle", () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", "facilities-cluster-circle", () => (map.getCanvas().style.cursor = ""));
     }
     if (!map.getSource("needy-route")) {
       map.addSource("needy-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -180,7 +234,10 @@ export function MeshMap3D({
       features: nodes.map((n) => {
         const items = stockByNode.get(n.id) ?? [];
         const rows = items
-          .map((i) => `<div style="display:flex;align-items:center;gap:6px;font-size:11px"><span style="width:8px;height:8px;border-radius:50%;background:${STATUS_COLOR[i.status]}"></span><strong>${i.item}</strong>: ${i.status.toLowerCase()}</div>`)
+          .map((i) => {
+            const label = i.item === "CUSTOM" ? escapeHtml(i.custom_label ?? "Custom") : i.item;
+            return `<div style="display:flex;align-items:center;gap:6px;font-size:11px"><span style="width:8px;height:8px;border-radius:50%;background:${STATUS_COLOR[i.status]}"></span><strong>${label}</strong>: ${i.status.toLowerCase()}</div>`;
+          })
           .join("");
         const popupHtml = `<strong>${escapeHtml(n.name)}</strong>${n.contact_phone ? `<div style="font-size:11px">${escapeHtml(n.contact_phone)}</div>` : ""}<hr style="margin:4px 0;border-color:#444"/>${rows || '<div style="font-size:11px">No reports yet.</div>'}`;
         return {

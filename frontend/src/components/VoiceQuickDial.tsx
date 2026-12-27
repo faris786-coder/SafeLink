@@ -4,7 +4,7 @@ import { speak } from "../lib/voiceAssist";
 import type { Node, StockItemRead, StockItemType, StockStatus } from "../types";
 
 const BLOOD_TYPES: StockItemType[] = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
-const RANK: Record<StockStatus, number> = { AVAILABLE: 2, LOW: 1, DEPLETED: 0 };
+const RANK: Record<StockStatus, number> = { HIGH: 3, MEDIUM: 2, LOW: 1, DEPLETED: 0 };
 
 function bestNodeFor(
   nodes: Node[],

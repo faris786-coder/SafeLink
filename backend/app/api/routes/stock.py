@@ -33,13 +33,19 @@ async def report_stock(
     if node is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Node not found")
 
+    custom_label = payload.custom_label.strip() if item == StockItemType.CUSTOM and payload.custom_label else None
+    if item == StockItemType.CUSTOM and not custom_label:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="custom_label is required for a CUSTOM item")
+
     device_key = db.scalar(select(DeviceKey).where(DeviceKey.device_id == payload.device_id))
     if device_key is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unknown device - register its key via /devices/register-key before reporting stock",
         )
-    message = canonical_stock_message(payload.device_id, node_id, item.value, payload.status.value, payload.note)
+    message = canonical_stock_message(
+        payload.device_id, node_id, item.value, payload.status.value, payload.note, custom_label
+    )
     if not verify_signature(device_key.public_key, message, payload.signature):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -47,10 +53,12 @@ async def report_stock(
         )
 
     row = db.scalar(
-        select(StockItem).where(StockItem.node_id == node_id, StockItem.item == item)
+        select(StockItem).where(
+            StockItem.node_id == node_id, StockItem.item == item, StockItem.custom_label == custom_label
+        )
     )
     if row is None:
-        row = StockItem(node_id=node_id, item=item)
+        row = StockItem(node_id=node_id, item=item, custom_label=custom_label)
         db.add(row)
     row.status = payload.status
     row.note = payload.note
@@ -100,6 +108,7 @@ def match_stock(
                 node_id=node.id,
                 node_name=node.name,
                 item=row.item,
+                custom_label=row.custom_label,
                 status=row.status,
                 updated_at=row.updated_at,
                 is_stale=(now - row.updated_at) > STALE_AFTER,

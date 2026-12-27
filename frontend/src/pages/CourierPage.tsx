@@ -39,7 +39,9 @@ export function CourierPage() {
 
     async function buildGroups() {
       const byNode = new Map<string, QueuedStockReport[]>();
-      for (const r of queuedStock) {
+      // SMS's 140-char format has no room for a custom item's name - only
+      // the fixed blood/oxygen/bed types can go out over this channel.
+      for (const r of queuedStock.filter((r) => r.item !== "CUSTOM")) {
         byNode.set(r.nodeId, [...(byNode.get(r.nodeId) ?? []), r]);
       }
       const groups: NodeSmsGroup[] = [];

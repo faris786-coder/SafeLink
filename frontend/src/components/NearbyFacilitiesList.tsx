@@ -1,10 +1,11 @@
 import { haversineKm } from "../lib/geo";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
-const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
+const SEVERITY: Record<StockStatus, number> = { HIGH: 0, MEDIUM: 1, LOW: 2, DEPLETED: 3 };
 const DOT_COLOR: Record<StockStatus, string> = {
-  AVAILABLE: "bg-green-500",
-  LOW: "bg-amber-500",
+  HIGH: "bg-green-500",
+  MEDIUM: "bg-yellow-500",
+  LOW: "bg-orange-500",
   DEPLETED: "bg-red-500",
 };
 

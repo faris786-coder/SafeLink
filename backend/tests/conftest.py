@@ -80,14 +80,17 @@ class SignedDevice:
         )
         assert resp.status_code == 200, resp.text
 
-    def sign_stock_report(self, node_id: str, item: str, status: str, note: str | None = None) -> dict:
-        message = canonical_stock_message(self.device_id, node_id, item, status, note)
+    def sign_stock_report(
+        self, node_id: str, item: str, status: str, note: str | None = None, custom_label: str | None = None
+    ) -> dict:
+        message = canonical_stock_message(self.device_id, node_id, item, status, note, custom_label)
         der_signature = self._private_key.sign(message.encode(), ec.ECDSA(hashes.SHA256()))
         r, s = decode_dss_signature(der_signature)
         raw_signature = r.to_bytes(32, "big") + s.to_bytes(32, "big")
         return {
             "status": status,
             "note": note,
+            "custom_label": custom_label,
             "device_id": self.device_id,
             "signature": base64.b64encode(raw_signature).decode(),
         }

@@ -92,9 +92,10 @@ function canonicalStockMessage(
   nodeId: string,
   item: StockItemType,
   status: StockStatus,
-  note: string | null | undefined
+  note: string | null | undefined,
+  customLabel: string | null | undefined
 ): string {
-  return `${deviceId}|${nodeId}|${item}|${status}|${note ?? ""}`;
+  return `${deviceId}|${nodeId}|${item}|${status}|${note ?? ""}|${customLabel ?? ""}`;
 }
 
 export interface SignedStockReport {
@@ -107,11 +108,12 @@ export async function signStockReport(
   nodeId: string,
   item: StockItemType,
   status: StockStatus,
-  note?: string | null
+  note?: string | null,
+  customLabel?: string | null
 ): Promise<SignedStockReport> {
   const identity = await getIdentity();
   const deviceId = getDeviceId();
-  const message = canonicalStockMessage(deviceId, nodeId, item, status, note);
+  const message = canonicalStockMessage(deviceId, nodeId, item, status, note, customLabel);
   const signatureBuf = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     identity.privateKey,

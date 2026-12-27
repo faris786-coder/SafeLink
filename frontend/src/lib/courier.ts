@@ -31,6 +31,7 @@ async function deliverStockReport(report: QueuedStockReport): Promise<void> {
   await api.put(`/nodes/${report.nodeId}/stock/${report.item}`, {
     status: report.status,
     note: report.note || null,
+    custom_label: report.customLabel || null,
     device_id: report.deviceId,
     signature: report.signature,
   });

@@ -4,25 +4,33 @@ import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import type { BaseLayer } from "../lib/baseLayer";
-import { SATELLITE_ATTRIBUTION, SATELLITE_TILE_URL, STREET_ATTRIBUTION, STREET_TILE_URL } from "../lib/baseLayer";
+import {
+  SATELLITE_ATTRIBUTION,
+  SATELLITE_LABELS_TILE_URL,
+  SATELLITE_TILE_URL,
+  STREET_ATTRIBUTION,
+  STREET_TILE_URL,
+} from "../lib/baseLayer";
 import { cachedTileCount } from "../lib/tileCache";
-import { CATEGORY_COLOR, CATEGORY_GLYPH, createPinIcon, PIN_COLORS } from "../lib/mapPins";
+import { createPinIcon, PIN_COLORS } from "../lib/mapPins";
 import type { HealthFacility } from "../lib/healthFacilities";
+import { FacilityClusterLayer } from "./FacilityClusterLayer";
 import { MapFallbackCard } from "./MapFallbackCard";
 import { NearbyFacilitiesList } from "./NearbyFacilitiesList";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
-const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
+const SEVERITY: Record<StockStatus, number> = { HIGH: 0, MEDIUM: 1, LOW: 2, DEPLETED: 3 };
 
 function worstPinColor(items: StockItemRead[]): string {
   if (items.length === 0) return PIN_COLORS.meshUnknown;
   const worst = items.reduce((a, b) => (SEVERITY[b.status] > SEVERITY[a.status] ? b : a));
-  return worst.status === "AVAILABLE" ? PIN_COLORS.meshAvailable : worst.status === "LOW" ? PIN_COLORS.meshLow : PIN_COLORS.meshDepleted;
+  return STATUS_DOT[worst.status];
 }
 
 const STATUS_DOT: Record<StockStatus, string> = {
-  AVAILABLE: "#22c55e",
-  LOW: "#f59e0b",
+  HIGH: "#22c55e",
+  MEDIUM: "#eab308",
+  LOW: "#f97316",
   DEPLETED: "#ef4444",
 };
 
@@ -138,11 +146,16 @@ export function MeshMap({
         style={{ height: "100%", width: "100%", background: "#000" }}
       >
         {baseLayer === "satellite" ? (
-          <TileLayer
-            url={SATELLITE_TILE_URL}
-            attribution={SATELLITE_ATTRIBUTION}
-            eventHandlers={{ tileerror: () => setTileErrorCount((c) => c + 1), tileload: () => setTileErrorCount(0) }}
-          />
+          <>
+            <TileLayer
+              url={SATELLITE_TILE_URL}
+              attribution={SATELLITE_ATTRIBUTION}
+              eventHandlers={{ tileerror: () => setTileErrorCount((c) => c + 1), tileload: () => setTileErrorCount(0) }}
+            />
+            {/* Hybrid overlay: road/place labels on top of the satellite
+                photography, same as Google Maps' "satellite" mode. */}
+            <TileLayer url={SATELLITE_LABELS_TILE_URL} />
+          </>
         ) : (
           <TileLayer
             url={STREET_TILE_URL}
@@ -163,20 +176,10 @@ export function MeshMap({
           </CircleMarker>
         )}
 
-        {/* Real hospitals/clinics/pharmacies/labs/etc from OpenStreetMap. */}
-        {facilities.map((f) => (
-          <Marker
-            key={f.id}
-            position={[f.lat, f.lng]}
-            icon={createPinIcon(CATEGORY_COLOR[f.category], CATEGORY_GLYPH[f.category])}
-            eventHandlers={{ click: () => onSelectFacility(f) }}
-          >
-            <Popup minWidth={160} className="safelink-popup">
-              <strong>{f.name}</strong>
-              <div className="text-xs text-gray-400">From OpenStreetMap - tap pin for full details.</div>
-            </Popup>
-          </Marker>
-        ))}
+        {/* Real hospitals/clinics/pharmacies/labs/etc from OpenStreetMap,
+            grouped into clusters in dense areas instead of a wall of
+            overlapping pins. */}
+        <FacilityClusterLayer facilities={facilities} onSelectFacility={onSelectFacility} />
 
         {nodes.map((n) => {
           const items = stockByNode.get(n.id) ?? [];
@@ -194,7 +197,7 @@ export function MeshMap({
                         className="inline-block h-2 w-2 rounded-full"
                         style={{ backgroundColor: STATUS_DOT[i.status] }}
                       />
-                      <strong>{i.item}</strong>: {i.status.toLowerCase()}
+                      <strong>{i.item === "CUSTOM" ? i.custom_label : i.item}</strong>: {i.status.toLowerCase()}
                     </div>
                   ))}
                 </div>

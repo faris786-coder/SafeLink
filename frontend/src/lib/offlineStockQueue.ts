@@ -8,6 +8,7 @@ export interface QueuedStockReport {
   item: StockItemType;
   status: StockStatus;
   note?: string;
+  customLabel?: string;
   queuedAt: string;
   deviceId: string;
   signature: string;
@@ -35,11 +36,11 @@ function getDb() {
 }
 
 export async function queueStockReport(
-  report: Pick<QueuedStockReport, "nodeId" | "item" | "status" | "note">
+  report: Pick<QueuedStockReport, "nodeId" | "item" | "status" | "note" | "customLabel">
 ): Promise<void> {
   // Signed now, while still offline - the signature travels with the queued
   // record so a courier can deliver it later without ever needing to re-sign.
-  const signed = await signStockReport(report.nodeId, report.item, report.status, report.note);
+  const signed = await signStockReport(report.nodeId, report.item, report.status, report.note, report.customLabel);
   const db = await getDb();
   await db.put(STORE_NAME, {
     ...report,

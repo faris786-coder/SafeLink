@@ -17,10 +17,11 @@ import type { StockItemRead, StockItemType, StockStatus } from "../types";
 const BLOOD_TYPES: StockItemType[] = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
 const STALE_MS = 2 * 60 * 60 * 1000;
 
-const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
+const SEVERITY: Record<StockStatus, number> = { HIGH: 0, MEDIUM: 1, LOW: 2, DEPLETED: 3 };
 const DOT_COLOR: Record<StockStatus, string> = {
-  AVAILABLE: "bg-green-500",
-  LOW: "bg-amber-500",
+  HIGH: "bg-green-500",
+  MEDIUM: "bg-yellow-500",
+  LOW: "bg-orange-500",
   DEPLETED: "bg-red-500",
 };
 
@@ -112,7 +113,7 @@ export function MeshStatusPage() {
               <div className="flex items-center justify-between">
                 <p className="font-serif text-base font-semibold">City General Hospital</p>
                 <div className="flex items-center gap-3">
-                  <StatusDot item={{ status: "AVAILABLE" } as StockItemRead} label="Blood" />
+                  <StatusDot item={{ status: "HIGH" } as StockItemRead} label="Blood" />
                   <StatusDot item={{ status: "LOW" } as StockItemRead} label="O₂" />
                   <StatusDot item={{ status: "DEPLETED" } as StockItemRead} label="Beds" />
                 </div>
@@ -189,7 +190,7 @@ export function MeshStatusPage() {
                   {items.map((i) => (
                     <div key={i.id} className="flex items-center gap-1.5">
                       <span className={"h-2 w-2 rounded-full " + DOT_COLOR[i.status]} />
-                      {i.item}: {i.status.toLowerCase()}
+                      {i.item === "CUSTOM" ? i.custom_label : i.item}: {i.status.toLowerCase()}
                     </div>
                   ))}
                 </div>

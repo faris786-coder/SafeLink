@@ -9,6 +9,7 @@ interface Props {
   onClose: () => void;
   onShowRoute: () => void;
   routeLoading: boolean;
+  routeFailed: boolean;
   route: { distanceKm: number; durationMin: number } | null;
 }
 
@@ -23,7 +24,7 @@ function Field({ label, value }: { label: string; value?: string }) {
   );
 }
 
-export function FacilityDetailSheet({ facility, distanceKm, onClose, onShowRoute, routeLoading, route }: Props) {
+export function FacilityDetailSheet({ facility, distanceKm, onClose, onShowRoute, routeLoading, routeFailed, route }: Props) {
   const [fav, setFav] = useState(() => isFavorite(facility.id));
 
   return (
@@ -64,6 +65,12 @@ export function FacilityDetailSheet({ facility, distanceKm, onClose, onShowRoute
           {route && (
             <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm font-bold text-brand-900 dark:bg-brand-950 dark:text-brand-200">
               Road route: {route.distanceKm.toFixed(1)} km · ~{Math.round(route.durationMin)} min driving
+            </p>
+          )}
+          {routeFailed && !route && (
+            <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              Couldn't reach the routing service right now — showing straight-line distance only. Tap "Directions"
+              below to navigate with your phone's maps app instead.
             </p>
           )}
 

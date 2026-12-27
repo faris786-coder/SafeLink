@@ -37,7 +37,7 @@ from app.models.stock import StockItemType, StockStatus
 PREFIX_V1 = "SL"
 PREFIX_V2 = "MESH"
 
-STATUS_CHAR = {StockStatus.AVAILABLE: "A", StockStatus.LOW: "L", StockStatus.DEPLETED: "D"}
+STATUS_CHAR = {StockStatus.HIGH: "H", StockStatus.MEDIUM: "M", StockStatus.LOW: "L", StockStatus.DEPLETED: "D"}
 CHAR_STATUS = {v: k for k, v in STATUS_CHAR.items()}
 
 
