@@ -10,9 +10,17 @@ export function setBaseLayer(layer: BaseLayer): void {
   localStorage.setItem(STORAGE_KEY, layer);
 }
 
-/** Esri's World Imagery tile service - free, no API key, no account. Widely
- *  used by open-source projects for exactly this (non-commercial/low-volume
- *  satellite imagery); Esri asks for attribution, which is included. */
+/** Esri's World Imagery/World Street Map tile services - free, no API key,
+ *  no account. Widely used by open-source projects for exactly this
+ *  (non-commercial/low-volume use); Esri asks for attribution, included.
+ *  CartoDB's free basemaps (used here previously) started requiring an API
+ *  key and silently served an "API KEY REQUIRED" watermark tile instead of
+ *  erroring, which is why the Street layer moved to the same Esri service
+ *  the Satellite layer already relies on - one less provider to trust. */
 export const SATELLITE_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 export const SATELLITE_ATTRIBUTION = "Tiles &copy; Esri";
+
+export const STREET_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+export const STREET_ATTRIBUTION = "Tiles &copy; Esri";

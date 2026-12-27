@@ -45,17 +45,6 @@ export default defineConfig({
             options: { cacheName: 'safelink-api-cache', networkTimeoutSeconds: 3 },
           },
           {
-            // Mesh Map basemap tiles - cache-first so a city you've already
-            // viewed stays visible offline instead of showing a black void.
-            urlPattern: ({ url }) => url.hostname.endsWith('basemaps.cartocdn.com'),
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'safelink-map-tiles',
-              expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
             // Nearby-hospital lookups - short-lived network-first cache so a
             // repeat visit to the same area doesn't wait on Overpass again.
             urlPattern: ({ url }) => url.hostname.endsWith('overpass-api.de'),
@@ -80,13 +69,17 @@ export default defineConfig({
             },
           },
           {
-            // Esri World Imagery satellite tiles for the Satellite base-layer
-            // toggle - cache-first for the same offline-reuse reason.
+            // Esri tiles for both the Street and Satellite base-layer
+            // toggles (same provider, same free no-key terms) - cache-first
+            // so a city already viewed stays visible offline too. CartoDB's
+            // free basemaps (used here previously) started requiring an API
+            // key and silently serving an "API KEY REQUIRED" watermark tile
+            // with a 200 status instead of a real error.
             urlPattern: ({ url }) => url.hostname === 'server.arcgisonline.com',
             handler: 'CacheFirst',
             options: {
-              cacheName: 'safelink-satellite-tiles',
-              expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheName: 'safelink-map-tiles',
+              expiration: { maxEntries: 1600, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

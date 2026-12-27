@@ -19,7 +19,10 @@ const TABS: Tab[] = [
   { to: "/map", Icon: IconMap, label: "nav.map" },
   { to: "/new", Icon: IconReport, label: "nav.reportStock", roles: ["admin", "clinic"], roleLabel: "Admin or Clinic" },
   { to: "/sync", Icon: IconCourier, label: "nav.courier", roles: ["admin", "clinic", "courier"], roleLabel: "Admin, Clinic, or Courier" },
-  { to: "/admin", Icon: IconAdmin, label: "nav.adminAudit", roles: ["admin"], roleLabel: "Admin" },
+  // No role gate here - AdminPage itself shows a passphrase unlock screen to
+  // non-admins instead of silently blocking the tab, so there's somewhere
+  // to actually enter it.
+  { to: "/admin", Icon: IconAdmin, label: "nav.adminAudit" },
 ];
 
 export function BottomNav() {

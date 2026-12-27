@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AdminUnlockForm } from "../components/AdminUnlockForm";
 import { api } from "../lib/api";
 import { useMyLocation } from "../hooks/useMyLocation";
 import { useNodes } from "../hooks/useStock";
+import { useAuthStore } from "../store/auth";
 import type { AuditEntry, Node, User, UserRole, VerifyChainResponse } from "../types";
 
 const ROLES: UserRole[] = ["viewer", "courier", "clinic", "admin"];
@@ -11,14 +13,18 @@ const ROLES: UserRole[] = ["viewer", "courier", "clinic", "admin"];
 export function AdminPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
+  const isAdmin = currentUser?.role === "admin";
   const { data: users, isLoading } = useQuery({
     queryKey: ["users"],
     queryFn: async () => (await api.get<User[]>("/users")).data,
+    enabled: isAdmin,
   });
   const nodesQuery = useNodes();
   const { data: auditLog } = useQuery({
     queryKey: ["audit-log"],
     queryFn: async () => (await api.get<AuditEntry[]>("/audit")).data,
+    enabled: isAdmin,
   });
   const [verifyResult, setVerifyResult] = useState<VerifyChainResponse | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -70,6 +76,10 @@ export function AdminPage() {
       setLng(myLocation.position[1].toFixed(6));
     }
   }, [myLocation.position]);
+
+  if (!isAdmin) {
+    return <AdminUnlockForm />;
+  }
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4">

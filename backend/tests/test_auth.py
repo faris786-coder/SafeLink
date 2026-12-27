@@ -103,6 +103,28 @@ def test_change_password_then_login_with_new_password(client):
     assert new_login.status_code == 200
 
 
+def test_verify_admin_promotes_any_role_to_admin(client):
+    register_and_login(client, email="admin@example.com")  # first user -> admin
+    tokens = register_and_login(client, email="second@example.com")
+    headers = auth_headers(tokens["access_token"])
+
+    # Promote through courier first, to prove admin isn't viewer-restricted.
+    client.post("/auth/verify-courier", json={"passphrase": "arjix"}, headers=headers)
+    resp = client.post("/auth/verify-admin", json={"passphrase": "ARJIX"}, headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["role"] == "admin"
+
+
+def test_verify_admin_rejects_wrong_passphrase(client):
+    register_and_login(client, email="admin@example.com")  # first user -> admin
+    tokens = register_and_login(client, email="viewer2@example.com")
+    headers = auth_headers(tokens["access_token"])
+    resp = client.post("/auth/verify-admin", json={"passphrase": "wrong"}, headers=headers)
+    assert resp.status_code == 400
+    me = client.get("/auth/me", headers=headers)
+    assert me.json()["role"] == "viewer"
+
+
 def test_verify_clinic_passphrase_does_not_also_grant_courier(client):
     register_and_login(client, email="admin@example.com")
     tokens = register_and_login(client, email="viewer3@example.com")

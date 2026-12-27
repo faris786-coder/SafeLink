@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import type { BaseLayer } from "../lib/baseLayer";
-import { SATELLITE_ATTRIBUTION, SATELLITE_TILE_URL } from "../lib/baseLayer";
+import { SATELLITE_ATTRIBUTION, SATELLITE_TILE_URL, STREET_ATTRIBUTION, STREET_TILE_URL } from "../lib/baseLayer";
 import { cachedTileCount } from "../lib/tileCache";
 import { CATEGORY_COLOR, CATEGORY_GLYPH, createPinIcon, PIN_COLORS } from "../lib/mapPins";
 import type { HealthFacility } from "../lib/healthFacilities";
@@ -99,7 +99,7 @@ export function MeshMap({
   const routeLatLngs: [number, number][] = routeGeometry?.map(([lng, lat]) => [lat, lng]) ?? [];
 
   return (
-    <div className="relative mb-4 h-full overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
+    <div className="absolute inset-0 overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
       {!myPos && !showFallback && (
         <div className="absolute inset-x-0 top-0 z-[1000] flex justify-center p-2">
           {locating ? (
@@ -145,8 +145,8 @@ export function MeshMap({
           />
         ) : (
           <TileLayer
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            attribution='&copy; OpenStreetMap, &copy; CARTO'
+            url={STREET_TILE_URL}
+            attribution={STREET_ATTRIBUTION}
             eventHandlers={{ tileerror: () => setTileErrorCount((c) => c + 1), tileload: () => setTileErrorCount(0) }}
           />
         )}

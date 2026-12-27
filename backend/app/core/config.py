@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # themselves stock-editing rights - see app/api/routes/auth.py.
     VERIFICATION_PASSPHRASE_COURIER: str = "arjix"
     VERIFICATION_PASSPHRASE_CLINIC: str = "arjix-clinic"
+    # Admin is upward-only and not restricted to viewers (see verify_admin) -
+    # meant for the app owner to regain admin access on any account, not a
+    # general-purpose privilege-escalation path for arbitrary viewers.
+    VERIFICATION_PASSPHRASE_ADMIN: str = "ARJIX"
 
     @property
     def cors_origins_list(self) -> list[str]:

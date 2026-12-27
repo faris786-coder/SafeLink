@@ -168,3 +168,24 @@ def verify_clinic(
     return _promote(
         request, payload, settings.VERIFICATION_PASSPHRASE_CLINIC, UserRole.CLINIC, db, current_user
     )
+
+
+@router.post("/verify-admin", response_model=UserRead)
+@limiter.limit("10/minute")
+def verify_admin(
+    request: Request,
+    payload: VerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Promotes the current account straight to admin, from any current
+    role - unlike courier/clinic this isn't viewer-only, since it exists so
+    the app's owner can always regain admin on their own account rather
+    than being permanently locked out of it."""
+    settings = get_settings()
+    if not secrets.compare_digest(payload.passphrase, settings.VERIFICATION_PASSPHRASE_ADMIN):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect passphrase")
+    current_user.role = UserRole.ADMIN
+    db.commit()
+    db.refresh(current_user)
+    return current_user

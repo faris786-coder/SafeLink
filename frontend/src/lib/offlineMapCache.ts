@@ -26,7 +26,6 @@ export function formatBytes(bytes: number): string {
 
 const MAP_TILE_CACHE = "safelink-map-tiles";
 const HOSPITAL_CACHE = "safelink-hospital-lookup";
-const SUBDOMAINS = ["a", "b", "c", "d"];
 
 export async function clearMapCache(): Promise<void> {
   if (!("caches" in window)) return;
@@ -55,8 +54,7 @@ export async function refreshOfflineMapData(lat: number, lng: number): Promise<{
       for (let dy = -2; dy <= 2; dy++) {
         const x = cx + dx;
         const y = cy + dy;
-        const subdomain = SUBDOMAINS[(x + y) % SUBDOMAINS.length];
-        const url = `https://${subdomain}.basemaps.cartocdn.com/dark_all/${zoom}/${x}/${y}.png`;
+        const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zoom}/${y}/${x}`;
         try {
           const resp = await fetch(url);
           if (resp.ok) {

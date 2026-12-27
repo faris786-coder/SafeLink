@@ -4,7 +4,7 @@ const VECTOR_TILE_CACHE_NAME = "safelink-vector-tiles";
 /** Real count of basemap tiles already cached by the service worker - not a
  *  guess. Lets the map's offline fallback card make an honest claim instead
  *  of a generic "may work offline" message. Sums both the 2D raster tile
- *  cache (Leaflet/CartoDB, Battery Saver tier) and the 3D vector tile cache
+ *  cache (Leaflet/Esri, Battery Saver tier) and the 3D vector tile cache
  *  (MapLibre/OpenFreeMap, High tier) since either could be the active map. */
 export async function cachedTileCount(): Promise<number | null> {
   if (typeof caches === "undefined") return null;
