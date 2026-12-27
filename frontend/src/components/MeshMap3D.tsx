@@ -1,10 +1,11 @@
-import { GeoJSONSource, Map as MaplibreMap, type MapLayerMouseEvent, Popup } from "maplibre-gl";
+import { GeoJSONSource, Map as MaplibreMap, type MapLayerMouseEvent, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
-import { useMyLocation } from "../hooks/useMyLocation";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
-import { PIN_COLORS } from "../lib/mapPins";
-import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
+import type { BaseLayer } from "../lib/baseLayer";
+import { SATELLITE_TILE_URL } from "../lib/baseLayer";
+import { CATEGORY_COLOR } from "../lib/mapPins";
+import type { HealthFacility } from "../lib/healthFacilities";
 import { MapFallbackCard } from "./MapFallbackCard";
 import { NearbyFacilitiesList } from "./NearbyFacilitiesList";
 import { cachedTileCount } from "../lib/tileCache";
@@ -17,6 +18,22 @@ import type { Node, StockItemRead, StockStatus } from "../types";
  * buildings, just load this style and pitch the camera.
  */
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+
+/** Plain raster-only style for the Satellite toggle - Esri World Imagery,
+ *  free, no API key. Buildings/pitch don't apply to a flat raster image. */
+const SATELLITE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    satellite: {
+      type: "raster",
+      tiles: [SATELLITE_TILE_URL],
+      tileSize: 256,
+      attribution: "Tiles &copy; Esri",
+    },
+  },
+  layers: [{ id: "satellite", type: "raster", source: "satellite" }],
+};
+
 const DEFAULT_CENTER: [number, number] = [74.3436, 31.5497]; // [lng, lat]
 
 const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
@@ -39,7 +56,24 @@ function escapeHtml(s: string): string {
 interface Props {
   nodes: Node[];
   stockByNode: Map<string, StockItemRead[]>;
+  facilities: HealthFacility[];
+  myPos: [number, number] | null;
+  locationError: string | null;
+  locating: boolean;
+  requestLocation: () => void;
+  baseLayer: BaseLayer;
+  routeGeometry: [number, number][] | null; // [lng, lat] pairs
+  onSelectFacility: (facility: HealthFacility) => void;
+  flyTarget: [number, number] | null;
+  onFlyTo: (lat: number, lng: number) => void;
 }
+
+const FACILITY_COLOR_MATCH = [
+  "match",
+  ["get", "category"],
+  ...Object.entries(CATEGORY_COLOR).flatMap(([k, v]) => [k, v]),
+  "#1e3a8a",
+];
 
 /** 3D cinematic Mesh Map - GPU vector-tile rendering via MapLibre GL instead
  *  of Leaflet's raster tiles + DOM markers, for the "High" device tier. Always
@@ -47,15 +81,148 @@ interface Props {
  *  passed height, since percentage heights don't reliably propagate through a
  *  min-height flex chain - the caller just needs to be position:relative
  *  with a real size. */
-export function MeshMap3D({ nodes, stockByNode }: Props) {
+export function MeshMap3D({
+  nodes,
+  stockByNode,
+  facilities,
+  myPos,
+  locationError,
+  locating,
+  requestLocation,
+  baseLayer,
+  routeGeometry,
+  onSelectFacility,
+  flyTarget,
+  onFlyTo,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
-  const { position: myPos, error: locationError, loading: locating, request: requestLocation } = useMyLocation();
   const online = useOnlineStatus();
   const [tileErrorCount, setTileErrorCount] = useState(0);
   const [cachedTiles, setCachedTiles] = useState<number | null>(null);
   const [flownOnce, setFlownOnce] = useState(false);
-  const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
+
+  function addCustomLayers(map: MaplibreMap) {
+    if (!map.getSource("mesh-nodes")) {
+      map.addSource("mesh-nodes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "mesh-nodes-circle",
+        type: "circle",
+        source: "mesh-nodes",
+        paint: { "circle-radius": 10, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": "#1a1a1a" },
+      });
+    }
+    if (!map.getSource("facilities")) {
+      map.addSource("facilities", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "facilities-circle",
+        type: "circle",
+        source: "facilities",
+        paint: {
+          "circle-radius": 6,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          "circle-color": FACILITY_COLOR_MATCH as any,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      });
+    }
+    if (!map.getSource("needy-route")) {
+      map.addSource("needy-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "needy-route-line",
+        type: "line",
+        source: "needy-route",
+        paint: { "line-color": "#ef4444", "line-width": 2, "line-dasharray": [2, 2] },
+      });
+    }
+    if (!map.getSource("route")) {
+      map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "route-line",
+        type: "line",
+        source: "route",
+        paint: { "line-color": "#2563eb", "line-width": 5, "line-opacity": 0.85 },
+      });
+    }
+    if (!map.getSource("my-location")) {
+      map.addSource("my-location", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "my-location-circle",
+        type: "circle",
+        source: "my-location",
+        paint: { "circle-radius": 7, "circle-color": "#fb923c", "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" },
+      });
+    }
+
+    for (const layerId of ["mesh-nodes-circle", "facilities-circle"]) {
+      map.on("click", layerId, (e: MapLayerMouseEvent) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        if (layerId === "facilities-circle" && f.properties?.facilityId) {
+          onSelectFacility(JSON.parse(f.properties.facilityJson));
+        }
+      });
+      map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
+    }
+
+    setDataFromCurrentProps(map);
+  }
+
+  // Re-applies all four live sources from the latest props - called after
+  // every data change AND after a style swap (satellite <-> vector) wipes
+  // custom sources, so a base-layer toggle never loses the pins mid-session.
+  function setDataFromCurrentProps(map: MaplibreMap) {
+    const meshSrc = map.getSource("mesh-nodes") as GeoJSONSource | undefined;
+    meshSrc?.setData({
+      type: "FeatureCollection",
+      features: nodes.map((n) => {
+        const items = stockByNode.get(n.id) ?? [];
+        const rows = items
+          .map((i) => `<div style="display:flex;align-items:center;gap:6px;font-size:11px"><span style="width:8px;height:8px;border-radius:50%;background:${STATUS_COLOR[i.status]}"></span><strong>${i.item}</strong>: ${i.status.toLowerCase()}</div>`)
+          .join("");
+        const popupHtml = `<strong>${escapeHtml(n.name)}</strong>${n.contact_phone ? `<div style="font-size:11px">${escapeHtml(n.contact_phone)}</div>` : ""}<hr style="margin:4px 0;border-color:#444"/>${rows || '<div style="font-size:11px">No reports yet.</div>'}`;
+        return {
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: [n.lng, n.lat] },
+          properties: { color: worstColor(items), popupHtml },
+        };
+      }),
+    });
+
+    const facilitiesSrc = map.getSource("facilities") as GeoJSONSource | undefined;
+    facilitiesSrc?.setData({
+      type: "FeatureCollection",
+      features: facilities.map((f) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [f.lng, f.lat] },
+        properties: { category: f.category, facilityId: f.id, facilityJson: JSON.stringify(f) },
+      })),
+    });
+
+    const needyNode = nodes.find((n) => (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED"));
+    const routeSrc = map.getSource("needy-route") as GeoJSONSource | undefined;
+    routeSrc?.setData({
+      type: "FeatureCollection",
+      features:
+        myPos && needyNode
+          ? [{ type: "Feature", geometry: { type: "LineString", coordinates: [[myPos[1], myPos[0]], [needyNode.lng, needyNode.lat]] }, properties: {} }]
+          : [],
+    });
+
+    const routeLineSrc = map.getSource("route") as GeoJSONSource | undefined;
+    routeLineSrc?.setData({
+      type: "FeatureCollection",
+      features: routeGeometry && routeGeometry.length > 1 ? [{ type: "Feature", geometry: { type: "LineString", coordinates: routeGeometry }, properties: {} }] : [],
+    });
+
+    const myLocSrc = map.getSource("my-location") as GeoJSONSource | undefined;
+    myLocSrc?.setData({
+      type: "FeatureCollection",
+      features: myPos ? [{ type: "Feature", geometry: { type: "Point", coordinates: [myPos[1], myPos[0]] }, properties: {} }] : [],
+    });
+  }
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -68,196 +235,59 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
       attributionControl: false,
     });
     mapRef.current = map;
-
     map.on("error", () => setTileErrorCount((c) => c + 1));
-    map.on("load", () => setTileErrorCount(0));
-
     map.on("load", () => {
-      map.addSource("mesh-nodes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "mesh-nodes-circle",
-        type: "circle",
-        source: "mesh-nodes",
-        paint: {
-          "circle-radius": 10,
-          "circle-color": ["get", "color"],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#1a1a1a",
-        },
-      });
-
-      map.addSource("osm-hospitals", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "osm-hospitals-circle",
-        type: "circle",
-        source: "osm-hospitals",
-        paint: {
-          "circle-radius": 6,
-          "circle-color": [
-            "match",
-            ["get", "facilityType"],
-            "clinic",
-            PIN_COLORS.clinic,
-            "pharmacy",
-            PIN_COLORS.pharmacy,
-            PIN_COLORS.hospital,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-        },
-      });
-
-      map.addSource("needy-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "needy-route-line",
-        type: "line",
-        source: "needy-route",
-        paint: { "line-color": "#ef4444", "line-width": 2, "line-dasharray": [2, 2] },
-      });
-
-      map.addSource("my-location", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "my-location-circle",
-        type: "circle",
-        source: "my-location",
-        paint: {
-          "circle-radius": 7,
-          "circle-color": "#fb923c",
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-        },
-      });
-
-      for (const layerId of ["mesh-nodes-circle", "osm-hospitals-circle"]) {
-        map.on("click", layerId, (e: MapLayerMouseEvent) => {
-          const f = e.features?.[0];
-          if (!f || f.geometry.type !== "Point") return;
-          new Popup({ className: "safelink-popup" })
-            .setLngLat(f.geometry.coordinates as [number, number])
-            .setHTML(String(f.properties?.popupHtml ?? ""))
-            .addTo(map);
-        });
-        map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
-        map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
-      }
+      setTileErrorCount(0);
+      addCustomLayers(map);
     });
-
     return () => {
       map.remove();
       mapRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     cachedTileCount().then(setCachedTiles);
   }, []);
 
+  // Base-layer toggle: a full style swap, since satellite is a totally
+  // different (raster-only) style - custom sources/layers get wiped and
+  // must be re-added once the new style finishes loading.
+  const isFirstBaseLayer = useRef(true);
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const setData = () => {
-      const src = map.getSource("mesh-nodes") as GeoJSONSource | undefined;
-      if (!src) return;
-      src.setData({
-        type: "FeatureCollection",
-        features: nodes.map((n) => {
-          const items = stockByNode.get(n.id) ?? [];
-          const rows = items
-            .map(
-              (i) =>
-                `<div style="display:flex;align-items:center;gap:6px;font-size:11px"><span style="width:8px;height:8px;border-radius:50%;background:${STATUS_COLOR[i.status]}"></span><strong>${i.item}</strong>: ${i.status.toLowerCase()}</div>`
-            )
-            .join("");
-          const popupHtml = `<strong>${escapeHtml(n.name)}</strong>${n.contact_phone ? `<div style="font-size:11px">${escapeHtml(n.contact_phone)}</div>` : ""}<hr style="margin:4px 0;border-color:#444"/>${rows || '<div style="font-size:11px">No reports yet.</div>'}`;
-          return {
-            type: "Feature" as const,
-            geometry: { type: "Point" as const, coordinates: [n.lng, n.lat] },
-            properties: { color: worstColor(items), popupHtml },
-          };
-        }),
-      });
-
-      const needyNode = nodes.find((n) => (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED"));
-      const routeSrc = map.getSource("needy-route") as GeoJSONSource | undefined;
-      routeSrc?.setData({
-        type: "FeatureCollection",
-        features:
-          myPos && needyNode
-            ? [
-                {
-                  type: "Feature",
-                  geometry: {
-                    type: "LineString",
-                    coordinates: [
-                      [myPos[1], myPos[0]],
-                      [needyNode.lng, needyNode.lat],
-                    ],
-                  },
-                  properties: {},
-                },
-              ]
-            : [],
-      });
-    };
-    if (map.isStyleLoaded()) setData();
-    else map.once("load", setData);
-  }, [nodes, stockByNode, myPos]);
-
-  useEffect(() => {
-    if (!myPos) return;
-    fetchNearbyHospitals(myPos[0], myPos[1])
-      .then((hospitals) => {
-        setOsmHospitals(hospitals);
-        const map = mapRef.current;
-        if (!map) return;
-        const setData = () => {
-          const src = map.getSource("osm-hospitals") as GeoJSONSource | undefined;
-          src?.setData({
-            type: "FeatureCollection",
-            features: hospitals.map((h) => ({
-              type: "Feature" as const,
-              geometry: { type: "Point" as const, coordinates: [h.lng, h.lat] },
-              properties: {
-                facilityType: h.type,
-                popupHtml: `<strong>${escapeHtml(h.name)}</strong><div style="font-size:11px;opacity:.7">${h.type} - from OpenStreetMap, not yet on the mesh.</div>`,
-              },
-            })),
-          });
-        };
-        if (map.isStyleLoaded()) setData();
-        else map.once("load", setData);
-      })
-      .catch(() => {});
-  }, [myPos]);
+    if (isFirstBaseLayer.current) {
+      isFirstBaseLayer.current = false;
+      return;
+    }
+    map.once("style.load", () => addCustomLayers(map));
+    map.setStyle(baseLayer === "satellite" ? SATELLITE_STYLE : STYLE_URL);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseLayer]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !myPos) return;
-    const setData = () => {
-      const src = map.getSource("my-location") as GeoJSONSource | undefined;
-      src?.setData({
-        type: "FeatureCollection",
-        features: [
-          { type: "Feature", geometry: { type: "Point", coordinates: [myPos[1], myPos[0]] }, properties: {} },
-        ],
-      });
-    };
-    if (map.isStyleLoaded()) setData();
-    else map.once("load", setData);
-  }, [myPos]);
+    if (!map) return;
+    if (map.isStyleLoaded()) setDataFromCurrentProps(map);
+    else map.once("load", () => setDataFromCurrentProps(map));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, stockByNode, facilities, myPos, routeGeometry]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyTarget) return;
+    map.flyTo({ center: [flyTarget[1], flyTarget[0]], zoom: 16.5, pitch: 58, duration: 1200 });
+  }, [flyTarget]);
 
   // Cinematic "from the sky" swoop into whatever we know about, once.
   useEffect(() => {
     if (flownOnce) return;
     const map = mapRef.current;
     if (!map) return;
-    const target: [number, number] = myPos
-      ? [myPos[1], myPos[0]]
-      : nodes[0]
-        ? [nodes[0].lng, nodes[0].lat]
-        : DEFAULT_CENTER;
+    const target: [number, number] = myPos ? [myPos[1], myPos[0]] : nodes[0] ? [nodes[0].lng, nodes[0].lat] : DEFAULT_CENTER;
     if (!myPos && nodes.length === 0) return; // wait for something real to point at
-
     const doFly = () => {
       map.flyTo({ center: target, zoom: 16.5, pitch: 58, bearing: -17, duration: 2600, essential: true });
       setFlownOnce(true);
@@ -303,14 +333,7 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
           definite height to resolve against, which that wrapper now has. */}
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
 
-      <NearbyFacilitiesList
-        nodes={nodes}
-        stockByNode={stockByNode}
-        osmFacilities={osmHospitals}
-        myPos={myPos}
-        onSelect={(lat, lng) => mapRef.current?.flyTo({ center: [lng, lat], zoom: 16.5, pitch: 58, duration: 1200 })}
-        dark
-      />
+      <NearbyFacilitiesList nodes={nodes} stockByNode={stockByNode} myPos={myPos} onSelect={onFlyTo} dark />
     </div>
   );
 }

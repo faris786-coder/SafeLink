@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getEmergencyNumbers } from "../lib/emergencyNumbers";
 import { FIRST_AID_TOPICS } from "../lib/firstAidGuide";
+import { fetchNearbyFacilities, type HealthFacility } from "../lib/healthFacilities";
 import { getMedicalId, hasMedicalId } from "../lib/medicalId";
+import { nearestOf } from "../lib/nearestFacility";
+import { externalNavUrl } from "../lib/osrm";
 
 interface Props {
   open: boolean;
@@ -18,8 +21,19 @@ export function SafetyDrawer({ open, onClose, position }: Props) {
   const [tab, setTab] = useState<Tab>("numbers");
   const [openTopic, setOpenTopic] = useState<string | null>(null);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [facilities, setFacilities] = useState<HealthFacility[]>([]);
   const numbers = getEmergencyNumbers();
   const medicalId = getMedicalId();
+
+  useEffect(() => {
+    if (!open || !position) return;
+    fetchNearbyFacilities(position[0], position[1])
+      .then(setFacilities)
+      .catch(() => setFacilities([]));
+  }, [open, position]);
+
+  const nearestEmergency = nearestOf(facilities, position, (f) => f.emergency === true);
+  const nearestHospital = nearestOf(facilities, position, (f) => f.category === "hospital");
 
   async function shareLocation() {
     const text = position
@@ -89,6 +103,26 @@ export function SafetyDrawer({ open, onClose, position }: Props) {
                 📍 Share My Location
               </button>
               {shareStatus && <p className="text-xs text-gray-500">{shareStatus}</p>}
+
+              {(nearestEmergency || nearestHospital) && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950">
+                  <p className="text-xs font-bold uppercase text-red-700 dark:text-red-400">
+                    {nearestEmergency ? "Nearest Verified Emergency Facility" : "Nearest Hospital (emergency status unverified)"}
+                  </p>
+                  <p className="mt-1 text-sm font-bold">{(nearestEmergency ?? nearestHospital)!.facility.name}</p>
+                  <p className="text-xs tabular-nums text-gray-500">
+                    {(nearestEmergency ?? nearestHospital)!.distanceKm.toFixed(1)} km away
+                  </p>
+                  <a
+                    href={externalNavUrl((nearestEmergency ?? nearestHospital)!.facility.lat, (nearestEmergency ?? nearestHospital)!.facility.lng)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 flex min-h-[40px] items-center justify-center rounded-lg bg-red-600 text-xs font-bold text-white"
+                  >
+                    Navigate There
+                  </a>
+                </div>
+              )}
 
               <p className="mt-1 text-xs font-bold uppercase text-gray-500">
                 Local Emergency Numbers {numbers.countryCode && `(${numbers.countryCode})`}

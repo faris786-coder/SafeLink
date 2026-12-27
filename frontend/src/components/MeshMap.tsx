@@ -2,13 +2,14 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
-import { useMyLocation } from "../hooks/useMyLocation";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import type { BaseLayer } from "../lib/baseLayer";
+import { SATELLITE_ATTRIBUTION, SATELLITE_TILE_URL } from "../lib/baseLayer";
+import { cachedTileCount } from "../lib/tileCache";
+import { CATEGORY_COLOR, CATEGORY_GLYPH, createPinIcon, PIN_COLORS } from "../lib/mapPins";
+import type { HealthFacility } from "../lib/healthFacilities";
 import { MapFallbackCard } from "./MapFallbackCard";
 import { NearbyFacilitiesList } from "./NearbyFacilitiesList";
-import { cachedTileCount } from "../lib/tileCache";
-import { createPinIcon, PIN_COLORS } from "../lib/mapPins";
-import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
 const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
@@ -25,18 +26,19 @@ const STATUS_DOT: Record<StockStatus, string> = {
   DEPLETED: "#ef4444",
 };
 
-const OSM_GLYPH: Record<OsmHospital["type"], string> = { hospital: "H", clinic: "C", pharmacy: "Rx" };
-const OSM_COLOR: Record<OsmHospital["type"], string> = {
-  hospital: PIN_COLORS.hospital,
-  clinic: PIN_COLORS.clinic,
-  pharmacy: PIN_COLORS.pharmacy,
-};
-const OSM_LABEL: Record<OsmHospital["type"], string> = { hospital: "Hospital", clinic: "Clinic", pharmacy: "Pharmacy" };
-
 interface MeshMapProps {
   nodes: Node[];
   stockByNode: Map<string, StockItemRead[]>;
-  height?: string;
+  facilities: HealthFacility[];
+  myPos: [number, number] | null;
+  locationError: string | null;
+  locating: boolean;
+  requestLocation: () => void;
+  baseLayer: BaseLayer;
+  routeGeometry: [number, number][] | null; // [lng, lat] pairs
+  onSelectFacility: (facility: HealthFacility) => void;
+  flyTarget: [number, number] | null;
+  onFlyTo: (lat: number, lng: number) => void;
 }
 
 /** Cinematic "from the sky" zoom-in on first load, like a satellite swoop. */
@@ -54,7 +56,6 @@ function CinematicFit({ points }: { points: [number, number][] }) {
   return null;
 }
 
-/** Drives the map to a tapped facility from the nearby-places strip. */
 function FlyToTarget({ target }: { target: [number, number] | null }) {
   const map = useMap();
   useEffect(() => {
@@ -65,44 +66,37 @@ function FlyToTarget({ target }: { target: [number, number] | null }) {
 
 const DEFAULT_CENTER: [number, number] = [31.5497, 74.3436];
 
-export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) {
-  const { position: myPos, error: locationError, loading: locating, request: requestLocation } =
-    useMyLocation();
-  const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
+export function MeshMap({
+  nodes,
+  stockByNode,
+  facilities,
+  myPos,
+  locationError,
+  locating,
+  requestLocation,
+  baseLayer,
+  routeGeometry,
+  onSelectFacility,
+  flyTarget,
+  onFlyTo,
+}: MeshMapProps) {
   const online = useOnlineStatus();
   const [tileErrorCount, setTileErrorCount] = useState(0);
   const [cachedTiles, setCachedTiles] = useState<number | null>(null);
   const [retryKey, setRetryKey] = useState(0);
-  const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
 
   const nodePoints: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
+  const facilityPoints: [number, number][] = facilities.map((f) => [f.lat, f.lng]);
   const fallbackCenter: [number, number] = myPos ?? nodePoints[0] ?? DEFAULT_CENTER;
-
-  // Every real hospital/clinic/pharmacy nearby, from OpenStreetMap - not just
-  // the ones you've registered as live-reporting nodes. Runs off the real GPS
-  // fix once available, but falls back to a sane default center so the map
-  // always shows something real instead of staying zoomed out to the world.
-  useEffect(() => {
-    fetchNearbyHospitals(fallbackCenter[0], fallbackCenter[1])
-      .then(setOsmHospitals)
-      .catch(() => setOsmHospitals([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fallbackCenter[0], fallbackCenter[1], retryKey]);
+  const allPoints = myPos ? [...nodePoints, ...facilityPoints, myPos] : [...nodePoints, ...facilityPoints];
 
   useEffect(() => {
     cachedTileCount().then(setCachedTiles);
   }, [retryKey]);
 
-  const osmPoints: [number, number][] = osmHospitals.map((h) => [h.lat, h.lng]);
-  const allPoints = myPos ? [...nodePoints, ...osmPoints, myPos] : [...nodePoints, ...osmPoints];
-
-  const needyNode = nodes.find((n) =>
-    (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED")
-  );
-
-  // A genuinely broken state (offline, nothing painted yet) should show a
-  // readable recovery card instead of a black void that looks like a crash.
+  const needyNode = nodes.find((n) => (stockByNode.get(n.id) ?? []).some((i) => i.status === "DEPLETED"));
   const showFallback = !online && tileErrorCount > 0;
+  const routeLatLngs: [number, number][] = routeGeometry?.map(([lng, lat]) => [lat, lng]) ?? [];
 
   return (
     <div className="relative mb-4 h-full overflow-hidden rounded-xl border border-gray-800 bg-black shadow-md">
@@ -141,16 +135,21 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
         center={fallbackCenter}
         zoom={13}
         zoomControl={false}
-        style={{ height, width: "100%", background: "#000" }}
+        style={{ height: "100%", width: "100%", background: "#000" }}
       >
-        <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution='&copy; OpenStreetMap, &copy; CARTO'
-          eventHandlers={{
-            tileerror: () => setTileErrorCount((c) => c + 1),
-            tileload: () => setTileErrorCount(0),
-          }}
-        />
+        {baseLayer === "satellite" ? (
+          <TileLayer
+            url={SATELLITE_TILE_URL}
+            attribution={SATELLITE_ATTRIBUTION}
+            eventHandlers={{ tileerror: () => setTileErrorCount((c) => c + 1), tileload: () => setTileErrorCount(0) }}
+          />
+        ) : (
+          <TileLayer
+            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+            attribution='&copy; OpenStreetMap, &copy; CARTO'
+            eventHandlers={{ tileerror: () => setTileErrorCount((c) => c + 1), tileload: () => setTileErrorCount(0) }}
+          />
+        )}
         <CinematicFit points={allPoints} />
         <FlyToTarget target={flyTarget} />
 
@@ -164,14 +163,17 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
           </CircleMarker>
         )}
 
-        {/* Real hospitals/clinics/pharmacies from OpenStreetMap - no live stock data, just location. */}
-        {osmHospitals.map((h) => (
-          <Marker key={h.id} position={[h.lat, h.lng]} icon={createPinIcon(OSM_COLOR[h.type], OSM_GLYPH[h.type])}>
+        {/* Real hospitals/clinics/pharmacies/labs/etc from OpenStreetMap. */}
+        {facilities.map((f) => (
+          <Marker
+            key={f.id}
+            position={[f.lat, f.lng]}
+            icon={createPinIcon(CATEGORY_COLOR[f.category], CATEGORY_GLYPH[f.category])}
+            eventHandlers={{ click: () => onSelectFacility(f) }}
+          >
             <Popup minWidth={160} className="safelink-popup">
-              <strong>{h.name}</strong>
-              <div className="text-xs text-gray-400">
-                {OSM_LABEL[h.type]} - from OpenStreetMap, not yet on the mesh, no live stock data.
-              </div>
+              <strong>{f.name}</strong>
+              <div className="text-xs text-gray-400">From OpenStreetMap - tap pin for full details.</div>
             </Popup>
           </Marker>
         ))}
@@ -207,16 +209,13 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
             pathOptions={{ color: "#ef4444", dashArray: "6 6" }}
           />
         )}
+
+        {routeLatLngs.length > 1 && (
+          <Polyline positions={routeLatLngs} pathOptions={{ color: "#2563eb", weight: 5, opacity: 0.85 }} />
+        )}
       </MapContainer>
 
-      <NearbyFacilitiesList
-        nodes={nodes}
-        stockByNode={stockByNode}
-        osmFacilities={osmHospitals}
-        myPos={myPos}
-        onSelect={(lat, lng) => setFlyTarget([lat, lng])}
-        dark
-      />
+      <NearbyFacilitiesList nodes={nodes} stockByNode={stockByNode} myPos={myPos} onSelect={onFlyTo} dark />
     </div>
   );
 }

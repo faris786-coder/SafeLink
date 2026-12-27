@@ -1,4 +1,5 @@
 import L from "leaflet";
+import type { FacilityCategory } from "./healthFacilities";
 
 /** Classic Google-Maps-style teardrop pin, built as an inline SVG DivIcon so
  *  it renders crisp at any zoom without separate image assets. `glyph` is a
@@ -28,8 +29,27 @@ export const PIN_COLORS = {
   meshLow: "#f59e0b",
   meshDepleted: "#ef4444",
   meshUnknown: "#6b7280",
-  hospital: "#1e3a8a",
-  clinic: "#0e7490",
-  pharmacy: "#7e22ce",
   me: "#fb923c",
 } as const;
+
+export const CATEGORY_COLOR: Record<FacilityCategory, string> = {
+  hospital: "#1e3a8a",
+  clinic: "#0e7490",
+  doctors: "#2563eb",
+  pharmacy: "#7e22ce",
+  laboratory: "#b45309",
+  blood_bank: "#be123c",
+  dentist: "#0f766e",
+  optometrist: "#4338ca",
+};
+
+export const CATEGORY_GLYPH: Record<FacilityCategory, string> = {
+  hospital: "H",
+  clinic: "C",
+  doctors: "Dr",
+  pharmacy: "Rx",
+  laboratory: "Lb",
+  blood_bank: "B+",
+  dentist: "Dn",
+  optometrist: "Eye",
+};
