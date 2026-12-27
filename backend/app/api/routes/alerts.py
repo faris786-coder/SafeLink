@@ -16,6 +16,8 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 def list_alerts(
     search: str | None = Query(default=None),
     status_filter: AlertStatus | None = Query(default=None, alias="status"),
+    limit: int = Query(default=200, le=500, gt=0),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
     stmt = select(Alert).where(Alert.is_deleted.is_(False))
@@ -24,7 +26,7 @@ def list_alerts(
         stmt = stmt.where(or_(Alert.location.ilike(like), Alert.resource.ilike(like)))
     if status_filter:
         stmt = stmt.where(Alert.status == status_filter)
-    stmt = stmt.order_by(Alert.created_at.desc())
+    stmt = stmt.order_by(Alert.created_at.desc()).limit(limit).offset(offset)
     return db.scalars(stmt).all()
 
 

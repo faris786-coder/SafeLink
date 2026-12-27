@@ -8,6 +8,12 @@ const DOT_COLOR: Record<StockStatus, string> = {
   LOW: "bg-orange-500",
   DEPLETED: "bg-red-500",
 };
+const STATUS_WORD: Record<StockStatus, string> = {
+  HIGH: "high",
+  MEDIUM: "medium",
+  LOW: "low",
+  DEPLETED: "depleted",
+};
 
 function worst(items: StockItemRead[], types: string[]): StockItemRead | null {
   const matching = items.filter((i) => types.includes(i.item));
@@ -51,10 +57,16 @@ export function NearbyFacilitiesList({ nodes, stockByNode, myPos, onSelect, dark
         const blood = worst(e.items, BLOOD);
         const oxygen = worst(e.items, ["OXYGEN"]);
         const beds = worst(e.items, ["BEDS"]);
+        const statusSummary = (name: string, s: StockItemRead | null) => `${name} ${s ? STATUS_WORD[s.status] : "not reported"}`;
         return (
           <button
             key={e.node.id}
             onClick={() => onSelect(e.node.lat, e.node.lng)}
+            aria-label={
+              `${e.node.name}, mesh node` +
+              (e.distanceKm !== null ? `, ${e.distanceKm.toFixed(1)} km away` : "") +
+              `. ${statusSummary("Blood", blood)}, ${statusSummary("oxygen", oxygen)}, ${statusSummary("beds", beds)}.`
+            }
             className={
               "flex min-w-[140px] shrink-0 flex-col gap-1 rounded-lg border px-2.5 py-2 text-left shadow-md " +
               (dark ? "border-gray-700 bg-gray-900 text-gray-100" : "border-gray-200 bg-white text-gray-900")
@@ -69,7 +81,9 @@ export function NearbyFacilitiesList({ nodes, stockByNode, myPos, onSelect, dark
                 <span className="text-[10px] font-bold tabular-nums">{e.distanceKm.toFixed(1)} km</span>
               )}
             </div>
-            <div className="flex gap-1">
+            {/* Color-coded dots for sighted users at a glance; the button's
+                aria-label above carries the same information in words. */}
+            <div aria-hidden="true" className="flex gap-1">
               <span className={"h-1.5 w-1.5 rounded-full " + (blood ? DOT_COLOR[blood.status] : "bg-gray-300 dark:bg-gray-700")} />
               <span className={"h-1.5 w-1.5 rounded-full " + (oxygen ? DOT_COLOR[oxygen.status] : "bg-gray-300 dark:bg-gray-700")} />
               <span className={"h-1.5 w-1.5 rounded-full " + (beds ? DOT_COLOR[beds.status] : "bg-gray-300 dark:bg-gray-700")} />

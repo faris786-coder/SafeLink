@@ -1,10 +1,21 @@
 import L from "leaflet";
 import type { FacilityCategory } from "./healthFacilities";
 
+// A small fixed set of (color, glyph) combinations repeats across every
+// marker on screen (8 facility categories + a handful of mesh statuses) -
+// caching means re-rendering 50-150 facility pins reuses the same handful of
+// L.DivIcon instances instead of building a new SVG string + icon object for
+// every single one, every time the facilities list refreshes.
+const pinIconCache = new Map<string, L.DivIcon>();
+
 /** Classic Google-Maps-style teardrop pin, built as an inline SVG DivIcon so
  *  it renders crisp at any zoom without separate image assets. `glyph` is a
  *  one-or-two-character label drawn in the pin's head (e.g. "H", "C", "Rx"). */
 export function createPinIcon(fillColor: string, glyph: string, size = 34): L.DivIcon {
+  const key = `${fillColor}:${glyph}:${size}`;
+  const cached = pinIconCache.get(key);
+  if (cached) return cached;
+
   const w = size;
   const h = Math.round(size * 1.33);
   const svg = `
@@ -15,13 +26,15 @@ export function createPinIcon(fillColor: string, glyph: string, size = 34): L.Di
       <text x="15" y="19.5" font-size="10" font-weight="700" text-anchor="middle" fill="${fillColor}" font-family="sans-serif">${glyph}</text>
     </svg>
   `;
-  return L.divIcon({
+  const icon = L.divIcon({
     html: svg,
     className: "safelink-pin",
     iconSize: [w, h],
     iconAnchor: [w / 2, h],
     popupAnchor: [0, -h + 4],
   });
+  pinIconCache.set(key, icon);
+  return icon;
 }
 
 export const PIN_COLORS = {

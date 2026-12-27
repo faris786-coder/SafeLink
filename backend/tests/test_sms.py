@@ -1,3 +1,4 @@
+from app.core.config import get_settings
 from app.core.sms_codec import encode_mesh_sms
 from app.models.stock import StockItemType, StockStatus
 from tests.test_alerts import make_responder
@@ -82,3 +83,26 @@ def test_inbound_sms_bad_payload_rejected(client):
     )
     resp = client.post("/sms/inbound", data={"From": "+923009999999", "Body": "not a real payload"})
     assert resp.status_code == 400
+
+
+def test_inbound_sms_rejects_missing_or_wrong_webhook_secret(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "SMS_WEBHOOK_SECRET", "gateway-secret")
+    _, admin_headers = make_responder(client)
+    client.post(
+        "/nodes",
+        json={"name": "SMS Node Secret", "lat": 31.5, "lng": 74.3, "contact_phone": "+923008888888"},
+        headers=admin_headers,
+    )
+
+    no_secret = client.post("/sms/inbound", data={"From": "+923008888888", "Body": "SL|O-|DEPLETED"})
+    assert no_secret.status_code == 401
+
+    wrong_secret = client.post(
+        "/sms/inbound?secret=nope", data={"From": "+923008888888", "Body": "SL|O-|DEPLETED"}
+    )
+    assert wrong_secret.status_code == 401
+
+    right_secret = client.post(
+        "/sms/inbound?secret=gateway-secret", data={"From": "+923008888888", "Body": "SL|O-|DEPLETED"}
+    )
+    assert right_secret.status_code == 200

@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # general-purpose privilege-escalation path for arbitrary viewers.
     VERIFICATION_PASSPHRASE_ADMIN: str = "ARJIX"
 
+    # Optional shared secret for the /sms/inbound webhook - the sending phone
+    # number alone is public/guessable, so once a real SMS gateway is wired
+    # up, configure its forwarding URL to include this as a query param.
+    # Empty by default: no secret is required until one is explicitly set.
+    SMS_WEBHOOK_SECRET: str = ""
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

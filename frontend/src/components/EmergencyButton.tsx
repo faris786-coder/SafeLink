@@ -11,7 +11,7 @@ export function EmergencyButton() {
   const { position } = useMyLocation(true);
   const nodesQuery = useNodes();
   const createAlert = useCreateAlert();
-  const [sent, setSent] = useState(false);
+  const [result, setResult] = useState<"sent" | "queued" | "failed" | null>(null);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const localNumber = getEmergencyNumbers().entries[0];
 
@@ -28,15 +28,26 @@ export function EmergencyButton() {
 
   async function broadcastEmergency() {
     Haptics.notification({ type: NotificationType.Warning }).catch(() => {});
-    await createAlert.mutateAsync({
-      location: position ? `Lat ${position[0].toFixed(4)}, Lng ${position[1].toFixed(4)}` : "Location unknown",
-      resource: "EMERGENCY — immediate assistance needed",
-      status: "DEPLETED",
-      description: "Sent via one-tap Emergency button.",
-    });
-    setSent(true);
-    Haptics.notification({ type: NotificationType.Success }).catch(() => {});
-    setTimeout(() => setSent(false), 5000);
+    try {
+      const { queued } = await createAlert.mutateAsync({
+        location: position ? `Lat ${position[0].toFixed(4)}, Lng ${position[1].toFixed(4)}` : "Location unknown",
+        resource: "EMERGENCY — immediate assistance needed",
+        status: "DEPLETED",
+        description: "Sent via one-tap Emergency button.",
+      });
+      // queued:true means it only made it into local IndexedDB, not out to
+      // the mesh yet - telling the user "broadcast (checkmark)" either way would
+      // claim success on the exact failure mode this app exists to survive.
+      setResult(queued ? "queued" : "sent");
+      Haptics.notification({ type: queued ? NotificationType.Warning : NotificationType.Success }).catch(() => {});
+    } catch {
+      // useCreateAlert already falls back to the offline queue on a failed
+      // network request - this catch only fires if that queueing itself
+      // throws (e.g. IndexedDB unavailable/full), so the user must still
+      // know their SOS did not go anywhere.
+      setResult("failed");
+    }
+    setTimeout(() => setResult(null), 5000);
   }
 
   return (
@@ -45,9 +56,28 @@ export function EmergencyButton() {
         className="fixed right-4 z-30 flex flex-col items-end gap-2"
         style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
       >
-        {sent && (
-          <div className="stagger-item rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white shadow-lg">
+        {result === "sent" && (
+          <div
+            role="status"
+            className="stagger-item rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white shadow-lg"
+          >
             Emergency alert broadcast ✓
+          </div>
+        )}
+        {result === "queued" && (
+          <div
+            role="status"
+            className="stagger-item rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white shadow-lg"
+          >
+            Saved — no connection yet, will send the moment one's reached
+          </div>
+        )}
+        {result === "failed" && (
+          <div
+            role="alert"
+            className="stagger-item rounded-lg bg-red-700 px-3 py-2 text-xs font-bold text-white shadow-lg"
+          >
+            Couldn't save the alert — call {localNumber?.label ?? "emergency services"} directly
           </div>
         )}
         <div className="flex items-center gap-2">

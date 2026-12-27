@@ -4,6 +4,7 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { useEffect, useRef } from "react";
 import { useMap } from "react-leaflet";
+import { escapeHtml } from "../lib/htmlEscape";
 import { CATEGORY_COLOR, CATEGORY_GLYPH, createPinIcon } from "../lib/mapPins";
 import type { HealthFacility } from "../lib/healthFacilities";
 
@@ -38,7 +39,9 @@ export function FacilityClusterLayer({ facilities, onSelectFacility }: Props) {
     group.clearLayers();
     for (const f of facilities) {
       const marker = L.marker([f.lat, f.lng], { icon: createPinIcon(CATEGORY_COLOR[f.category], CATEGORY_GLYPH[f.category]) });
-      marker.bindPopup(`<strong>${f.name}</strong><div class="text-xs text-gray-400">From OpenStreetMap - tap pin for full details.</div>`);
+      // f.name is untrusted, crowd-sourced OSM text - must be escaped before
+      // going into bindPopup's raw HTML string, same as MeshMap3D's popups.
+      marker.bindPopup(`<strong>${escapeHtml(f.name)}</strong><div class="text-xs text-gray-400">From OpenStreetMap - tap pin for full details.</div>`);
       marker.on("click", () => onSelectFacility(f));
       group.addLayer(marker);
     }

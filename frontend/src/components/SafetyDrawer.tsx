@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y";
 import { getEmergencyNumbers } from "../lib/emergencyNumbers";
 import { FIRST_AID_TOPICS } from "../lib/firstAidGuide";
 import { fetchNearbyFacilities, type HealthFacility } from "../lib/healthFacilities";
@@ -22,14 +23,26 @@ export function SafetyDrawer({ open, onClose, position }: Props) {
   const [openTopic, setOpenTopic] = useState<string | null>(null);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [facilities, setFacilities] = useState<HealthFacility[]>([]);
+  const [facilitiesError, setFacilitiesError] = useState(false);
   const numbers = getEmergencyNumbers();
   const medicalId = getMedicalId();
 
   useEffect(() => {
     if (!open || !position) return;
+    let cancelled = false;
     fetchNearbyFacilities(position[0], position[1])
-      .then(setFacilities)
-      .catch(() => setFacilities([]));
+      .then((result) => {
+        if (cancelled) return;
+        setFacilities(result);
+        setFacilitiesError(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFacilitiesError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open, position]);
 
   const nearestEmergency = nearestOf(facilities, position, (f) => f.emergency === true);
@@ -55,11 +68,17 @@ export function SafetyDrawer({ open, onClose, position }: Props) {
     }
   }
 
+  const dialogRef = useDialogA11y(open, onClose);
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Safety"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-t-2xl border-t border-gray-200 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-900"
         style={{ animation: "page-in 220ms var(--ease-spring) both" }}
@@ -122,6 +141,12 @@ export function SafetyDrawer({ open, onClose, position }: Props) {
                     Navigate There
                   </a>
                 </div>
+              )}
+              {facilitiesError && !nearestEmergency && !nearestHospital && (
+                <p role="alert" className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  Couldn't look up nearby facilities right now - use "Share My Location" above or call your
+                  local emergency number directly.
+                </p>
               )}
 
               <p className="mt-1 text-xs font-bold uppercase text-gray-500">

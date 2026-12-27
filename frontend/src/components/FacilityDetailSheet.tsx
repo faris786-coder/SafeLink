@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y";
 import { isFavorite, toggleFavorite } from "../lib/facilityFavorites";
 import { CATEGORY_LABEL, type HealthFacility } from "../lib/healthFacilities";
 import { externalNavUrl } from "../lib/osrm";
@@ -26,10 +27,16 @@ function Field({ label, value }: { label: string; value?: string }) {
 
 export function FacilityDetailSheet({ facility, distanceKm, onClose, onShowRoute, routeLoading, routeFailed, route }: Props) {
   const [fav, setFav] = useState(() => isFavorite(facility.id));
+  const dialogRef = useDialogA11y(true, onClose);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={facility.name}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-t-2xl border-t border-gray-200 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-900"
         style={{ animation: "page-in 220ms var(--ease-spring) both" }}

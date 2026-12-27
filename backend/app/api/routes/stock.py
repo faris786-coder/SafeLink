@@ -2,7 +2,9 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import require_clinic
 from app.core.geo import haversine_km
@@ -21,14 +23,13 @@ router = APIRouter(tags=["stock"])
 STALE_AFTER = timedelta(hours=2)
 
 
-@router.put("/nodes/{node_id}/stock/{item}", response_model=StockItemRead)
-async def report_stock(
-    node_id: str,
-    item: StockItemType,
-    payload: StockUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_clinic),
-):
+def _write_stock_report(
+    db: Session, node_id: str, item: StockItemType, payload: StockUpdate, current_user: User
+) -> StockItemRead:
+    """Every DB call here is synchronous SQLAlchemy - run via run_in_threadpool
+    from the async route so a slow commit doesn't stall the event loop (and
+    with it every open websocket connection and every other in-flight
+    request)."""
     node = db.get(Node, node_id)
     if node is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Node not found")
@@ -52,19 +53,31 @@ async def report_stock(
             detail="Signature verification failed - payload rejected as unsigned or tampered",
         )
 
-    row = db.scalar(
-        select(StockItem).where(
-            StockItem.node_id == node_id, StockItem.item == item, StockItem.custom_label == custom_label
+    def _upsert() -> StockItem:
+        row = db.scalar(
+            select(StockItem).where(
+                StockItem.node_id == node_id, StockItem.item == item, StockItem.custom_label == custom_label
+            )
         )
-    )
-    if row is None:
-        row = StockItem(node_id=node_id, item=item, custom_label=custom_label)
-        db.add(row)
-    row.status = payload.status
-    row.note = payload.note
-    row.reported_by = current_user.id
-    db.commit()
-    db.refresh(row)
+        if row is None:
+            row = StockItem(node_id=node_id, item=item, custom_label=custom_label)
+            db.add(row)
+        row.status = payload.status
+        row.note = payload.note
+        row.reported_by = current_user.id
+        db.commit()
+        db.refresh(row)
+        return row
+
+    try:
+        row = _upsert()
+    except IntegrityError:
+        # Two concurrent first-ever reports for the same (node_id, item,
+        # custom_label) can both see no existing row and both try to insert -
+        # the loser hits the unique constraint. Retry as an update instead of
+        # 500ing: the row now exists because the other request just created it.
+        db.rollback()
+        row = _upsert()
 
     append_entry(
         db,
@@ -74,11 +87,20 @@ async def report_stock(
         actor_id=current_user.id,
         device_id=payload.device_id,
     )
+    return StockItemRead.model_validate(row)
 
-    await manager.broadcast(
-        {"type": "stock.updated", "stock": StockItemRead.model_validate(row).model_dump(mode="json")}
-    )
-    return row
+
+@router.put("/nodes/{node_id}/stock/{item}", response_model=StockItemRead)
+async def report_stock(
+    node_id: str,
+    item: StockItemType,
+    payload: StockUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_clinic),
+):
+    stock_read = await run_in_threadpool(_write_stock_report, db, node_id, item, payload, current_user)
+    await manager.broadcast({"type": "stock.updated", "stock": stock_read.model_dump(mode="json")})
+    return stock_read
 
 
 @router.get("/nodes/{node_id}/stock", response_model=list[StockItemRead])

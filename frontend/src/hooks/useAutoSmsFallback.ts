@@ -52,11 +52,12 @@ export function useAutoSmsFallback() {
           const body = await encodeMeshSms(nodeId, smsable.map((r) => ({ item: r.item, status: r.status })));
           lastFiredRef.current = now;
           window.location.href = `sms:${node.contact_phone}?body=${encodeURIComponent(body)}`;
+          break; // opened the Messages app for one node - that's all a single offline event should trigger
         } catch {
-          // Too many items to fit in 140 chars, or no node resolved - skip
-          // auto-open; the Courier screen still offers it manually.
+          // Too many items to fit in 140 chars for *this* node - try the
+          // next queued node instead of giving up on all of them.
+          continue;
         }
-        break;
       }
     }
 

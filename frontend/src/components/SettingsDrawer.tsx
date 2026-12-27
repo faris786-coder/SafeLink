@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
+import { useDialogA11y } from "../hooks/useDialogA11y";
 import { useTheme, type ThemeMode } from "../hooks/useTheme";
 import { tapFeedback } from "../lib/haptics";
 import { useAuthStore } from "../store/auth";
@@ -20,6 +21,7 @@ export function SettingsDrawer({ open, onClose }: Props) {
   const { mode, setMode } = useTheme();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const dialogRef = useDialogA11y(open, onClose);
 
   return (
     <>
@@ -31,6 +33,13 @@ export function SettingsDrawer({ open, onClose }: Props) {
         }
       />
       <aside
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        aria-hidden={!open}
+        tabIndex={-1}
+        inert={!open}
         className={
           "fixed inset-y-0 left-0 z-50 flex w-72 flex-col gap-6 overflow-y-auto bg-white p-5 shadow-lg transition-transform duration-300 dark:bg-gray-900 " +
           (open ? "translate-x-0" : "-translate-x-full")

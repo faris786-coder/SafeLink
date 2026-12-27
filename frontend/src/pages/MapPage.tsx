@@ -48,13 +48,28 @@ export function MapPage() {
   const { position: myPos, error: locationError, loading: locating, request: requestLocation } = useMyLocation();
 
   const [facilities, setFacilities] = useState<HealthFacility[]>([]);
+  const [facilitiesError, setFacilitiesError] = useState(false);
   const nodePoints: [number, number][] = nodes.map((n): [number, number] => [n.lat, n.lng]);
   const fetchCenter: [number, number] = myPos ?? nodePoints[0] ?? DEFAULT_CENTER;
 
   useEffect(() => {
+    // Guards two things: an in-flight request landing after a newer one (a
+    // slow response overwriting fresher data), and a transient failure
+    // silently wiping out facilities that were already showing correctly.
+    let cancelled = false;
     fetchNearbyFacilities(fetchCenter[0], fetchCenter[1])
-      .then(setFacilities)
-      .catch(() => setFacilities([]));
+      .then((result) => {
+        if (cancelled) return;
+        setFacilities(result);
+        setFacilitiesError(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFacilitiesError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchCenter[0], fetchCenter[1]]);
 
@@ -119,8 +134,18 @@ export function MapPage() {
       queryFn: async () => (await api.get<StockItemRead[]>(`/nodes/${n.id}/stock`)).data,
     })),
   });
-  const stockByNode = new Map<string, StockItemRead[]>();
-  nodes.forEach((n, idx) => stockByNode.set(n.id, stockQueries[idx]?.data ?? []));
+  // A brand-new Map every render (even ones that have nothing to do with
+  // stock, like a keystroke in the search bar) forces MeshMap3D to rebuild
+  // every GeoJSON source and re-fly to data on every unrelated render - key
+  // the memo on each query's dataUpdatedAt so it only changes when the
+  // actual stock data does.
+  const stockDataKey = stockQueries.map((q) => `${q.dataUpdatedAt ?? 0}`).join(",");
+  const stockByNode = useMemo(() => {
+    const map = new Map<string, StockItemRead[]>();
+    nodes.forEach((n, idx) => map.set(n.id, stockQueries[idx]?.data ?? []));
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, stockDataKey]);
 
   const distanceToSelected =
     selectedFacility && myPos ? haversineKm(myPos[0], myPos[1], selectedFacility.lat, selectedFacility.lng) : null;
@@ -149,6 +174,11 @@ export function MapPage() {
         </div>
 
         <HealthSearchBar value={query} onChange={setQuery} />
+        {facilitiesError && (
+          <p role="alert" className="px-2 text-xs font-semibold text-amber-400">
+            Couldn't refresh nearby facilities — showing the last known list.
+          </p>
+        )}
         <CategoryFilterChips
           selected={selectedCategories}
           onToggle={toggleCategory}

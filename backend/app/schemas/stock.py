@@ -9,8 +9,11 @@ class StockUpdate(BaseModel):
     status: StockStatus
     note: str | None = Field(default=None, max_length=500)
     custom_label: str | None = Field(default=None, max_length=100)
-    device_id: str
-    signature: str  # base64 ECDSA signature over the canonical stock message
+    device_id: str = Field(max_length=64)
+    # base64 ECDSA P-256 signature over the canonical stock message - a real
+    # one is always 88 chars; capped generously above that to reject
+    # obviously-bogus oversized input before it reaches signature.verify().
+    signature: str = Field(max_length=256)
 
 
 class StockItemRead(BaseModel):

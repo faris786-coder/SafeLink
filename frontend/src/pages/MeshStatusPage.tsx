@@ -24,6 +24,12 @@ const DOT_COLOR: Record<StockStatus, string> = {
   LOW: "bg-orange-500",
   DEPLETED: "bg-red-500",
 };
+const STATUS_WORD: Record<StockStatus, string> = {
+  HIGH: "high",
+  MEDIUM: "medium",
+  LOW: "low",
+  DEPLETED: "depleted",
+};
 
 function worst(items: StockItemRead[], types: StockItemType[]): StockItemRead | null {
   const matching = items.filter((i) => types.includes(i.item));
@@ -32,9 +38,18 @@ function worst(items: StockItemRead[], types: StockItemType[]): StockItemRead | 
 }
 
 function StatusDot({ item, label }: { item: StockItemRead | null; label: string }) {
+  // Status is color-coded for sighted users, but color alone never carries
+  // the actual meaning - a screen reader and a colorblind user both need the
+  // real word, not just a label naming which row this is.
+  const statusText = item ? STATUS_WORD[item.status] : "no report";
   return (
-    <div className="flex flex-col items-center gap-1" title={label}>
-      <span className={"h-3 w-3 rounded-full " + (item ? DOT_COLOR[item.status] : "bg-gray-300 dark:bg-gray-700")} />
+    <div className="flex flex-col items-center gap-1">
+      <span
+        role="img"
+        aria-label={`${label}: ${statusText}`}
+        title={`${label}: ${statusText}`}
+        className={"h-3 w-3 rounded-full " + (item ? DOT_COLOR[item.status] : "bg-gray-300 dark:bg-gray-700")}
+      />
       <span className="text-[10px] text-gray-500">{label}</span>
     </div>
   );
@@ -139,7 +154,19 @@ export function MeshStatusPage() {
           return (
             <div
               key={node.id}
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
               onClick={() => setExpanded(isOpen ? null : node.id)}
+              onKeyDown={(e) => {
+                // Space/Enter toggle like a real button would - this can't
+                // just be a <button> since it wraps a nested "read aloud"
+                // button, and nested interactive elements are invalid HTML.
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setExpanded(isOpen ? null : node.id);
+                }
+              }}
               style={{ "--i": idx } as React.CSSProperties}
               className={
                 "stagger-item cursor-pointer rounded-xl border p-4 shadow-md transition-shadow hover:shadow-lg " +
