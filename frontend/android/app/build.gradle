@@ -39,6 +39,16 @@ android {
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : null
         }
     }
+    // "SDK dependency data" is a Play Console-only feature (lets Play scan
+    // third-party SDKs for known issues) - it needs a com.google.crypto.tink
+    // dependency to sign that metadata block, which fails to resolve in this
+    // environment. Since this build isn't going to Play Store, turn it off
+    // instead of fighting a classpath issue for a feature that does nothing
+    // on GitHub Releases/F-Droid/sideloaded installs.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 repositories {

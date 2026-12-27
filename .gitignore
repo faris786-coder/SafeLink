@@ -145,6 +145,18 @@ backend/safelink.db
 backend/*.db-journal
 legacy/safelink.db
 
+# SafeLink: Android release signing - losing these means you can NEVER
+# update the app under the same Play Store listing again, and leaking them
+# would let anyone sign a malicious update as you. Never commit these.
+frontend/android/**/*.jks
+frontend/android/**/*.keystore
+frontend/android/app/keystore.properties
+frontend/android/local.properties
+frontend/android/app/build/
+frontend/android/build/
+frontend/android/.gradle/
+frontend/android/captures/
+
 # Rope project settings
 .ropeproject
 
