@@ -1,11 +1,15 @@
 ext {
-    // 23 = Android 6.0 Marshmallow. Since Android 5.0, the system WebView
-    // updates independently via Play Store regardless of OS version, so
-    // most real devices on this floor still run a modern WebView - the app
-    // itself scales down via lib/deviceTier.ts rather than needing ES5.
-    minSdkVersion = 23
-    compileSdkVersion = 36
-    targetSdkVersion = 36
+    // 26 = Android 8.0 Oreo. Originally tried 23, then 24, but
+    // @capacitor/geolocation's own native dependency
+    // (io.ionic.libs:iongeolocation-android:4.1.2) declares minSdk 26 in its
+    // manifest - a hard floor Gradle enforces regardless of compileSdk, and
+    // overriding it is explicitly flagged as liable to crash at runtime.
+    // Android 8+ still covers the large majority of real-world devices; the
+    // app itself still scales down via lib/deviceTier.ts for low-RAM/old-GPU
+    // hardware within that floor.
+    minSdkVersion = 26
+    compileSdkVersion = 37
+    targetSdkVersion = 37
     androidxActivityVersion = '1.11.0'
     androidxAppCompatVersion = '1.7.1'
     androidxCoordinatorLayoutVersion = '1.3.0'

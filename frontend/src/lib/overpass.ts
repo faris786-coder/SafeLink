@@ -1,8 +1,11 @@
+export type OsmFacilityType = "hospital" | "clinic" | "pharmacy";
+
 export interface OsmHospital {
   id: string;
   name: string;
   lat: number;
   lng: number;
+  type: OsmFacilityType;
 }
 
 interface OverpassElement {
@@ -14,7 +17,8 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
-/** Queries OpenStreetMap's free Overpass API for real hospitals/clinics near a point. */
+/** Queries OpenStreetMap's free Overpass API for real hospitals/clinics/
+ *  pharmacies near a point. */
 export async function fetchNearbyHospitals(
   lat: number,
   lng: number,
@@ -31,6 +35,7 @@ export async function fetchNearbyHospitals(
       node["amenity"="hospital"](around:${radiusMeters},${rLat},${rLng});
       way["amenity"="hospital"](around:${radiusMeters},${rLat},${rLng});
       node["amenity"="clinic"](around:${radiusMeters},${rLat},${rLng});
+      node["amenity"="pharmacy"](around:${radiusMeters},${rLat},${rLng});
     );
     out center;
   `;
@@ -53,11 +58,14 @@ export async function fetchNearbyHospitals(
     .map((el): OsmHospital | null => {
       const point = el.type === "node" ? { lat: el.lat, lng: el.lon } : { lat: el.center?.lat, lng: el.center?.lon };
       if (point.lat == null || point.lng == null) return null;
+      const amenity = el.tags?.amenity;
+      const type: OsmFacilityType = amenity === "clinic" ? "clinic" : amenity === "pharmacy" ? "pharmacy" : "hospital";
       return {
         id: `osm-${el.type}-${el.id}`,
-        name: el.tags?.name || el.tags?.["name:en"] || "Unnamed hospital",
+        name: el.tags?.name || el.tags?.["name:en"] || (type === "pharmacy" ? "Unnamed pharmacy" : "Unnamed hospital"),
         lat: point.lat,
         lng: point.lng,
+        type,
       };
     })
     .filter((h): h is OsmHospital => h !== null);

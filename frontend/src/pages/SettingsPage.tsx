@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import type { TextScale } from "../hooks/useAccessibility";
 import { useAccessibility } from "../hooks/useAccessibility";
+import { isAutoSmsEnabled, setAutoSmsEnabled } from "../hooks/useAutoSmsFallback";
 import { useMyLocation } from "../hooks/useMyLocation";
 import { useTheme, type ThemeMode } from "../hooks/useTheme";
 import { api } from "../lib/api";
@@ -97,6 +98,7 @@ export function SettingsPage() {
   const [voice, setVoice] = useState(getVoiceSettings(i18n.language));
   const [medicalId, setMedicalIdState] = useState(getMedicalId());
   const [medicalIdSaved, setMedicalIdSaved] = useState(false);
+  const [autoSms, setAutoSms] = useState(isAutoSmsEnabled());
 
   const emergencyNumbers = getEmergencyNumbers();
 
@@ -386,6 +388,25 @@ export function SettingsPage() {
           </button>
         </div>
         {mapRefreshStatus && <p className="mt-2 text-xs text-gray-500">{mapRefreshStatus}</p>}
+
+        <hr className="my-4 border-gray-200 dark:border-gray-800" />
+
+        <label className="flex min-h-[48px] items-center justify-between rounded-lg border border-gray-200 px-3 dark:border-gray-800">
+          <span className="text-sm font-semibold">Auto-open SMS when offline</span>
+          <input
+            type="checkbox"
+            checked={autoSms}
+            onChange={(e) => {
+              setAutoSmsEnabled(e.target.checked);
+              setAutoSms(e.target.checked);
+            }}
+            className="h-5 w-5"
+          />
+        </label>
+        <p className="mt-1.5 text-xs text-gray-500">
+          The instant this device loses connectivity, automatically open your Messages app pre-filled with any
+          queued stock report - you just tap Send once.
+        </p>
       </SectionCard>
 
       {/* Voice & Alerts */}

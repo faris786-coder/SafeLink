@@ -3,8 +3,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import { useMyLocation } from "../hooks/useMyLocation";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
-import { fetchNearbyHospitals } from "../lib/overpass";
+import { PIN_COLORS } from "../lib/mapPins";
+import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
 import { MapFallbackCard } from "./MapFallbackCard";
+import { NearbyFacilitiesList } from "./NearbyFacilitiesList";
 import { cachedTileCount } from "../lib/tileCache";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
@@ -53,6 +55,7 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
   const [tileErrorCount, setTileErrorCount] = useState(0);
   const [cachedTiles, setCachedTiles] = useState<number | null>(null);
   const [flownOnce, setFlownOnce] = useState(false);
+  const [osmHospitals, setOsmHospitals] = useState<OsmHospital[]>([]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -89,10 +92,18 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
         type: "circle",
         source: "osm-hospitals",
         paint: {
-          "circle-radius": 5,
-          "circle-color": "#1e3a8a",
+          "circle-radius": 6,
+          "circle-color": [
+            "match",
+            ["get", "facilityType"],
+            "clinic",
+            PIN_COLORS.clinic,
+            "pharmacy",
+            PIN_COLORS.pharmacy,
+            PIN_COLORS.hospital,
+          ],
           "circle-stroke-width": 2,
-          "circle-stroke-color": "#60a5fa",
+          "circle-stroke-color": "#ffffff",
         },
       });
 
@@ -196,6 +207,7 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
     if (!myPos) return;
     fetchNearbyHospitals(myPos[0], myPos[1])
       .then((hospitals) => {
+        setOsmHospitals(hospitals);
         const map = mapRef.current;
         if (!map) return;
         const setData = () => {
@@ -206,7 +218,8 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
               type: "Feature" as const,
               geometry: { type: "Point" as const, coordinates: [h.lng, h.lat] },
               properties: {
-                popupHtml: `<strong>${escapeHtml(h.name)}</strong><div style="font-size:11px;opacity:.7">From OpenStreetMap - not yet on the mesh.</div>`,
+                facilityType: h.type,
+                popupHtml: `<strong>${escapeHtml(h.name)}</strong><div style="font-size:11px;opacity:.7">${h.type} - from OpenStreetMap, not yet on the mesh.</div>`,
               },
             })),
           });
@@ -289,6 +302,15 @@ export function MeshMap3D({ nodes, stockByNode }: Props) {
           absolutely positioned against the page layout; this just needs a
           definite height to resolve against, which that wrapper now has. */}
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+
+      <NearbyFacilitiesList
+        nodes={nodes}
+        stockByNode={stockByNode}
+        osmFacilities={osmHospitals}
+        myPos={myPos}
+        onSelect={(lat, lng) => mapRef.current?.flyTo({ center: [lng, lat], zoom: 16.5, pitch: 58, duration: 1200 })}
+        dark
+      />
     </div>
   );
 }

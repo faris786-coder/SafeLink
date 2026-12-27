@@ -175,6 +175,13 @@ button:active, a:active {
   color: #f4f4f5;
 }
 
+/* Google-Maps-style teardrop pins (lib/mapPins.ts) - strip Leaflet's default
+   div-icon chrome (white box + border) so only the pin SVG itself shows. */
+.safelink-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
 /* Battery Saver / legacy-device mode (set by lib/deviceTier.ts): blur is one
    of the most GPU-expensive CSS effects on old Adreno/Mali hardware, so swap
    every backdrop-blur surface for a solid, equally-opaque one instead. */

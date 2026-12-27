@@ -1,0 +1,35 @@
+import L from "leaflet";
+
+/** Classic Google-Maps-style teardrop pin, built as an inline SVG DivIcon so
+ *  it renders crisp at any zoom without separate image assets. `glyph` is a
+ *  one-or-two-character label drawn in the pin's head (e.g. "H", "C", "Rx"). */
+export function createPinIcon(fillColor: string, glyph: string, size = 34): L.DivIcon {
+  const w = size;
+  const h = Math.round(size * 1.33);
+  const svg = `
+    <svg width="${w}" height="${h}" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg">
+      <path d="M15 0C6.7 0 0 6.7 0 15c0 11 15 25 15 25s15-14 15-25C30 6.7 23.3 0 15 0z"
+            fill="${fillColor}" stroke="#1a1918" stroke-width="1.5"/>
+      <circle cx="15" cy="15" r="9" fill="#ffffff"/>
+      <text x="15" y="19.5" font-size="10" font-weight="700" text-anchor="middle" fill="${fillColor}" font-family="sans-serif">${glyph}</text>
+    </svg>
+  `;
+  return L.divIcon({
+    html: svg,
+    className: "safelink-pin",
+    iconSize: [w, h],
+    iconAnchor: [w / 2, h],
+    popupAnchor: [0, -h + 4],
+  });
+}
+
+export const PIN_COLORS = {
+  meshAvailable: "#22c55e",
+  meshLow: "#f59e0b",
+  meshDepleted: "#ef4444",
+  meshUnknown: "#6b7280",
+  hospital: "#1e3a8a",
+  clinic: "#0e7490",
+  pharmacy: "#7e22ce",
+  me: "#fb923c",
+} as const;

@@ -1,16 +1,13 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 buildscript {
-    ext.kotlin_version = '2.0.21'
-
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.0'
+        classpath 'com.android.tools.build:gradle:9.4.1'
         classpath 'com.google.gms:google-services:4.4.4'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
@@ -26,14 +23,10 @@ allprojects {
     }
 }
 
-// @capacitor/geolocation's build.gradle uses the `kotlin { jvmToolchain(21) }`
-// DSL block but never applies the Kotlin Android plugin itself, so it fails to
-// evaluate unless the plugin is applied here from the root project.
-subprojects { sub ->
-    if (sub.name == 'capacitor-geolocation') {
-        sub.apply plugin: 'org.jetbrains.kotlin.android'
-    }
-}
+// AGP 9+ has built-in Kotlin support, so @capacitor/geolocation's
+// `kotlin { jvmToolchain(21) }` DSL block now works without a separate
+// Kotlin Android Gradle plugin being applied - applying one explicitly (as
+// AGP 8.x required) is now actively rejected.
 
 task clean(type: Delete) {
     delete rootProject.buildDir

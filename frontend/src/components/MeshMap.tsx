@@ -1,37 +1,37 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
-import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import { useMyLocation } from "../hooks/useMyLocation";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { MapFallbackCard } from "./MapFallbackCard";
+import { NearbyFacilitiesList } from "./NearbyFacilitiesList";
 import { cachedTileCount } from "../lib/tileCache";
+import { createPinIcon, PIN_COLORS } from "../lib/mapPins";
 import { fetchNearbyHospitals, type OsmHospital } from "../lib/overpass";
 import type { Node, StockItemRead, StockStatus } from "../types";
 
-// Vite doesn't resolve Leaflet's default marker image paths automatically.
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-
 const SEVERITY: Record<StockStatus, number> = { AVAILABLE: 0, LOW: 1, DEPLETED: 2 };
-const STATUS_COLOR: Record<StockStatus, string> = {
+
+function worstPinColor(items: StockItemRead[]): string {
+  if (items.length === 0) return PIN_COLORS.meshUnknown;
+  const worst = items.reduce((a, b) => (SEVERITY[b.status] > SEVERITY[a.status] ? b : a));
+  return worst.status === "AVAILABLE" ? PIN_COLORS.meshAvailable : worst.status === "LOW" ? PIN_COLORS.meshLow : PIN_COLORS.meshDepleted;
+}
+
+const STATUS_DOT: Record<StockStatus, string> = {
   AVAILABLE: "#22c55e",
   LOW: "#f59e0b",
   DEPLETED: "#ef4444",
 };
 
-function worstColor(items: StockItemRead[]): string {
-  if (items.length === 0) return "#6b7280"; // gray - no reports at all
-  const worst = items.reduce((a, b) => (SEVERITY[b.status] > SEVERITY[a.status] ? b : a));
-  return STATUS_COLOR[worst.status];
-}
+const OSM_GLYPH: Record<OsmHospital["type"], string> = { hospital: "H", clinic: "C", pharmacy: "Rx" };
+const OSM_COLOR: Record<OsmHospital["type"], string> = {
+  hospital: PIN_COLORS.hospital,
+  clinic: PIN_COLORS.clinic,
+  pharmacy: PIN_COLORS.pharmacy,
+};
+const OSM_LABEL: Record<OsmHospital["type"], string> = { hospital: "Hospital", clinic: "Clinic", pharmacy: "Pharmacy" };
 
 interface MeshMapProps {
   nodes: Node[];
@@ -54,6 +54,15 @@ function CinematicFit({ points }: { points: [number, number][] }) {
   return null;
 }
 
+/** Drives the map to a tapped facility from the nearby-places strip. */
+function FlyToTarget({ target }: { target: [number, number] | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target, 16, { duration: 1.2 });
+  }, [target, map]);
+  return null;
+}
+
 const DEFAULT_CENTER: [number, number] = [31.5497, 74.3436];
 
 export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) {
@@ -64,14 +73,15 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
   const [tileErrorCount, setTileErrorCount] = useState(0);
   const [cachedTiles, setCachedTiles] = useState<number | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
 
   const nodePoints: [number, number][] = nodes.map((n) => [n.lat, n.lng]);
   const fallbackCenter: [number, number] = myPos ?? nodePoints[0] ?? DEFAULT_CENTER;
 
-  // Every real hospital/clinic nearby, from OpenStreetMap - not just the ones
-  // you've registered as live-reporting nodes. Runs off the real GPS fix once
-  // available, but falls back to a sane default center so the map always
-  // shows something real instead of staying zoomed out to the whole world.
+  // Every real hospital/clinic/pharmacy nearby, from OpenStreetMap - not just
+  // the ones you've registered as live-reporting nodes. Runs off the real GPS
+  // fix once available, but falls back to a sane default center so the map
+  // always shows something real instead of staying zoomed out to the world.
   useEffect(() => {
     fetchNearbyHospitals(fallbackCenter[0], fallbackCenter[1])
       .then(setOsmHospitals)
@@ -142,6 +152,7 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
           }}
         />
         <CinematicFit points={allPoints} />
+        <FlyToTarget target={flyTarget} />
 
         {myPos && (
           <CircleMarker
@@ -153,37 +164,22 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
           </CircleMarker>
         )}
 
-        {/* Real hospitals/clinics from OpenStreetMap - no live stock data, just location. */}
+        {/* Real hospitals/clinics/pharmacies from OpenStreetMap - no live stock data, just location. */}
         {osmHospitals.map((h) => (
-          <CircleMarker
-            key={h.id}
-            center={[h.lat, h.lng]}
-            radius={6}
-            pathOptions={{ color: "#60a5fa", weight: 2, fillColor: "#1e3a8a", fillOpacity: 0.7 }}
-          >
+          <Marker key={h.id} position={[h.lat, h.lng]} icon={createPinIcon(OSM_COLOR[h.type], OSM_GLYPH[h.type])}>
             <Popup minWidth={160} className="safelink-popup">
               <strong>{h.name}</strong>
               <div className="text-xs text-gray-400">
-                From OpenStreetMap — not yet on the mesh, no live stock data.
+                {OSM_LABEL[h.type]} - from OpenStreetMap, not yet on the mesh, no live stock data.
               </div>
             </Popup>
-          </CircleMarker>
+          </Marker>
         ))}
 
         {nodes.map((n) => {
           const items = stockByNode.get(n.id) ?? [];
           return (
-            <CircleMarker
-              key={n.id}
-              center={[n.lat, n.lng]}
-              radius={11}
-              pathOptions={{
-                color: "#1a1a1a",
-                weight: 2,
-                fillColor: worstColor(items),
-                fillOpacity: 0.95,
-              }}
-            >
+            <Marker key={n.id} position={[n.lat, n.lng]} icon={createPinIcon(worstPinColor(items), "H")}>
               <Popup minWidth={180} className="safelink-popup">
                 <strong>{n.name}</strong>
                 {n.contact_phone && <div className="text-xs">{n.contact_phone}</div>}
@@ -194,14 +190,14 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
                     <div key={i.id} className="flex items-center gap-1.5 text-xs">
                       <span
                         className="inline-block h-2 w-2 rounded-full"
-                        style={{ backgroundColor: STATUS_COLOR[i.status] }}
+                        style={{ backgroundColor: STATUS_DOT[i.status] }}
                       />
                       <strong>{i.item}</strong>: {i.status.toLowerCase()}
                     </div>
                   ))}
                 </div>
               </Popup>
-            </CircleMarker>
+            </Marker>
           );
         })}
 
@@ -212,6 +208,15 @@ export function MeshMap({ nodes, stockByNode, height = "420px" }: MeshMapProps) 
           />
         )}
       </MapContainer>
+
+      <NearbyFacilitiesList
+        nodes={nodes}
+        stockByNode={stockByNode}
+        osmFacilities={osmHospitals}
+        myPos={myPos}
+        onSelect={(lat, lng) => setFlyTarget([lat, lng])}
+        dark
+      />
     </div>
   );
 }

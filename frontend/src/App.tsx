@@ -5,6 +5,7 @@ import { EmergencyButton } from "./components/EmergencyButton";
 import { NavBar } from "./components/NavBar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAccessibility } from "./hooks/useAccessibility";
+import { useAutoSmsFallback } from "./hooks/useAutoSmsFallback";
 import { ensureDeviceRegistered } from "./lib/cryptoChain";
 import { CourierPage } from "./pages/CourierPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -24,6 +25,7 @@ export default function App() {
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
   useAccessibility();
+  useAutoSmsFallback();
 
   // Generates (once) and registers this device's signing identity as soon
   // as there's a logged-in session to register it against - so by the time
